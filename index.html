@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI GM — Fantasy Basketball Tools</title>
+<style>
+:root{--bg:#0d0f14;--surface:#161922;--border:#2a3044;--accent:#f5a623;--text:#e8ecf4;--muted:#7a8499;--green:#27c97a;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;}
+.hero{text-align:center;margin-bottom:48px;}
+.logo{font-size:42px;margin-bottom:12px;}
+.title{font-size:32px;font-weight:900;color:var(--accent);letter-spacing:-0.5px;}
+.sub{font-size:15px;color:var(--muted);margin-top:8px;}
+.cards{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;max-width:680px;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px 32px;flex:1;min-width:260px;max-width:300px;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s;}
+.card:hover{border-color:var(--accent);transform:translateY(-2px);}
+.card-icon{font-size:28px;margin-bottom:14px;}
+.card-title{font-size:17px;font-weight:800;margin-bottom:6px;}
+.card-desc{font-size:13px;color:var(--muted);line-height:1.5;}
+.card-tag{display:inline-block;margin-top:14px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--accent);background:rgba(245,166,35,.1);border-radius:5px;padding:3px 8px;}
+.footer{margin-top:48px;font-size:11px;color:var(--muted);text-align:center;line-height:1.8;}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="logo">🏀</div>
+  <div class="title">AI GM</div>
+  <div class="sub">Fantasy Basketball Tools &nbsp;·&nbsp; Byrd Scoring System &nbsp;·&nbsp; 2026-27 Season</div>
+</div>
+
+<div class="cards">
+  <a href="cap_tracker.html" class="card">
+    <div class="card-icon">⚡</div>
+    <div class="card-title">Cap Tracker</div>
+    <div class="card-desc">Model your roster across 3 years. Track cap space, Byrd scores, and trade scenarios.</div>
+    <span class="card-tag">Your Roster</span>
+  </a>
+  <a href="byrd_score_rankings.html" class="card">
+    <div class="card-icon">📊</div>
+    <div class="card-title">Byrd Rankings</div>
+    <div class="card-desc">Full player rankings by Byrd score. Filter by tier, age, salary, and league availability.</div>
+    <span class="card-tag">All Players</span>
+  </a>
+</div>
+
+<div class="footer">
+  Byrd scores based on FTX, age multiplier, and salary factor &nbsp;·&nbsp; Salaries from Spotrac (updated 6/29/26)<br>
+  Fantasy cap $222M (26-27) / $244.2M (27-28) / $268.6M (28-29)
+</div>
+
+</body>
+</html>

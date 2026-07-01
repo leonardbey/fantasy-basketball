@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BYRD Rankings — Cap Rules Everything Around Me</title>
+<style>
+  :root {
+    --bg: #0d0f14; --surface: #161922; --surface2: #1e2330; --border: #2a3044;
+    --accent: #f5a623; --gold: #f5a623; --green: #27c97a; --blue: #4a9eff;
+    --red: #ff5252; --purple: #b47aff; --text: #e8ecf4; --muted: #7a8499;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+  .header { padding: 28px 32px 20px; border-bottom: 1px solid var(--border); }
+  .header-top { display: flex; align-items: baseline; gap: 16px; }
+  .title { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; color: var(--accent); }
+  .subtitle { color: var(--muted); font-size: 13px; }
+  .league-tag { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font-size: 11px; color: var(--muted); margin-top: 8px; display: inline-block; }
+  .controls { padding: 16px 32px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .search { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; color: var(--text); font-size: 14px; width: 220px; outline: none; }
+  .search:focus { border-color: var(--accent); }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 14px; color: var(--muted); font-size: 12px; cursor: pointer; transition: all 0.15s; white-space: nowrap; font-family: inherit; }
+  .btn:hover { border-color: var(--accent); color: var(--text); }
+  .btn.active { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 700; }
+  .sort-group { display: flex; gap: 4px; margin-left: auto; }
+  .sort-lbl { color: var(--muted); font-size: 11px; align-self: center; }
+  .legend { padding: 10px 32px; display: flex; gap: 20px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+  .leg-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .leg-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 900px; }
+  thead th { background: var(--surface); padding: 10px 12px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); border-bottom: 2px solid var(--border); cursor: pointer; white-space: nowrap; user-select: none; }
+  thead th:hover { color: var(--text); }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:hover { background: var(--surface); }
+  td { padding: 11px 12px; vertical-align: middle; }
+  .rank-num { color: var(--muted); font-size: 13px; font-weight: 600; }
+  .rank-top { color: var(--gold); font-weight: 800; font-size: 15px; }
+  .player-cell { display: flex; flex-direction: column; gap: 2px; }
+  .player-name { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .player-note { font-size: 11px; color: #7a8fbb; font-style: italic; margin-top: 2px; max-width: 380px; }
+  .badge { font-size: 9px; font-weight: 700; border-radius: 4px; padding: 2px 5px; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; }
+  .badge-my  { background: rgba(245,166,35,0.2);  color: var(--gold);   border: 1px solid rgba(245,166,35,0.4); }
+  .badge-so  { background: rgba(180,122,255,0.22);color: #c89eff;       border: 1px solid rgba(180,122,255,0.5); }
+  .badge-fa  { background: rgba(39,201,122,0.15); color: var(--green);  border: 1px solid rgba(39,201,122,0.4); }
+  .badge-rfa { background: rgba(74,158,255,0.15); color: var(--blue);   border: 1px solid rgba(74,158,255,0.4); }
+  .badge-ufa { background: rgba(74,158,255,0.1);  color: #7cb8ff;       border: 1px solid rgba(74,158,255,0.3); }
+  .filter-divider { color: var(--muted); font-size: 11px; align-self: center; padding: 0 2px 0 8px; font-weight: 700; letter-spacing: 0.3px; }
+  .badge-drag { background: rgba(255,82,82,0.15);  color: var(--red);    border: 1px solid rgba(255,82,82,0.4); }
+  .badge-ftdrag{ background: rgba(255,140,0,0.18); color: #ff9a3c;       border: 1px solid rgba(255,140,0,0.5); }
+  .badge-blk  { background: rgba(180,122,255,0.15);color: var(--purple); border: 1px solid rgba(180,122,255,0.3); }
+  .badge-dd   { background: rgba(74,158,255,0.12); color: var(--blue);   border: 1px solid rgba(74,158,255,0.3); }
+  .byrd-cell { display: flex; align-items: center; gap: 8px; }
+  .byrd-val  { font-weight: 700; font-size: 15px; min-width: 44px; }
+  .byrd-bar-wrap { flex: 1; height: 6px; background: var(--border); border-radius: 3px; min-width: 60px; }
+  .byrd-bar  { height: 100%; border-radius: 3px; }
+  .t-elite   .byrd-bar { background: #27c97a; } .t-elite   .byrd-val { color: #27c97a; }
+  .t-strong  .byrd-bar { background: #4a9eff; } .t-strong  .byrd-val { color: #4a9eff; }
+  .t-fair    .byrd-bar { background: #f5a623; } .t-fair    .byrd-val { color: #f5a623; }
+  .t-over    .byrd-bar { background: #ff9a3c; } .t-over    .byrd-val { color: #ff9a3c; }
+  .t-alba    .byrd-bar { background: #ff5252; } .t-alba    .byrd-val { color: #ff5252; }
+  .ftx-val   { font-weight: 600; font-size: 13px; }
+  .age-rise   { color: #4a9eff; }
+  .age-peak   { color: #27c97a; }
+  .age-late   { color: var(--muted); }
+  .age-old    { color: #ff5252; }
+  .sal-low    { color: #27c97a; }
+  .sal-mid    { color: #f5a623; }
+  .sal-high   { color: #ff5252; }
+  .nba-team  { font-size: 12px; color: var(--muted); }
+  .team-cell { display:flex; align-items:center; gap:6px; }
+  .team-cell img { width:24px; height:24px; object-fit:contain; }
+  .empty     { text-align: center; padding: 60px; color: var(--muted); font-size: 15px; }
+  .count-info{ padding: 8px 32px; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div class="title">BYRD Rankings</div>
+    <div class="subtitle">Dynasty Value Board</div>
+  </div>
+  <div class="league-tag">Cap Rules Everything Around Me &nbsp;·&nbsp; 2025-26 Actual FTX Scores &nbsp;·&nbsp; 2026-27 Spotrac Salaries (updated 6/29/26) &nbsp;·&nbsp; 9-Cat H2H Points (FG%, 3PTM, FT%, PTS, REB, AST, ST, BLK, 2D)</div>
+</div>
+
+<div class="controls">
+  <input class="search" id="search" placeholder="Search player..." oninput="render()">
+  <div class="filters">
+    <button class="btn active" onclick="setFilter('all',this)">All</button>
+    <button class="btn" onclick="setFilter('elite',this)">Elite + Strong</button>
+    <span class="filter-divider">CAP RULES:</span>
+    <button class="btn" onclick="setFilter('myroster',this)">My Roster</button>
+    <button class="btn" onclick="setFilter('available',this)">Available</button>
+    <span class="filter-divider">STR8 OUTTA:</span>
+    <button class="btn" onclick="setFilter('soroster',this)">My Roster</button>
+    <button class="btn" onclick="setFilter('young',this)">Age ≤24</button>
+  </div>
+  <div class="sort-group">
+    <span class="sort-lbl">Sort:</span>
+    <button class="btn active" id="sb" onclick="setSort('byrd',this)">Byrd ↓</button>
+    <button class="btn" id="sf" onclick="setSort('ftx',this)">FTX</button>
+    <button class="btn" id="ss" onclick="setSort('sal',this)">Salary</button>
+    <button class="btn" id="sa" onclick="setSort('age',this)">Age</button>
+  </div>
+</div>
+
+<div class="legend">
+  <div class="leg-item"><div class="leg-dot" style="background:#27c97a"></div>Elite — Buy/Hold (≥85)</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#4a9eff"></div>Strong — Trade Chip (≥55)</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#f5a623"></div>Fair — Flip for Upside (≥28)</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#ff9a3c"></div>Below Market — Sell Soon (≥12)</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#ff5252"></div>Dead Weight — Drop (&lt;12)</div>
+  <div class="leg-item"><span class="badge badge-blk">BLK</span>&nbsp;BLK bonus: blk/g × 74 ÷ 17 (max +14, scaled)</div>
+  <div class="leg-item"><span class="badge badge-dd">2D</span>&nbsp;DD bonus: season total ÷ 5 (max +10, scaled)</div>
+  <div class="leg-item"><span class="badge badge-drag">FG%↓</span>&nbsp;FG% Drag −5 (tiebreaker cat)</div>
+  <div class="leg-item"><span class="badge badge-ftdrag">FT%↓</span>&nbsp;FT% Drag −4</div>
+</div>
+
+<div class="count-info" id="ci"></div>
+
+<div class="table-wrap">
+<table>
+<thead>
+  <tr>
+    <th style="width:38px">#</th>
+    <th style="width:40px">Team</th>
+    <th>Player</th>
+    <th>Byrd Score</th>
+    <th onclick="setSort('ftx',document.getElementById('sf'))">FTX ↕</th>
+    <th onclick="setSort('age',document.getElementById('sa'))">Age ↕</th>
+    <th onclick="setSort('sal',document.getElementById('ss'))">Salary ↕</th>
+  </tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+
+<script>
+// 2-Year Dynasty Window AM — rewards realized production at any age.
+// Young elites (22-24) no longer penalized. Veterans (34-37) get softer discount
+// since we only care ~2 years forward. Age 26 still peaks at 1.15.
+// Age multiplier: ±2% range only. FTX dominates — age is a whisper.
+// Peak 1.02 at prime (26-28). Floor 0.98 for rookies and veterans.
+const AM = {18:0.98,19:0.98,20:0.99,21:0.99,22:1.00,23:1.00,24:1.01,25:1.01,26:1.02,27:1.02,28:1.02,29:1.01,30:1.00,31:1.00,32:0.99,33:0.99,34:0.99,35:0.98,36:0.98,37:0.98,38:0.98,39:0.98,40:0.98,41:0.98};
+const am = a => AM[Math.min(Math.max(a,18),41)] || 0.98;
+
+// n=name, a=age, s=salary($), f=FTX_2526_actual, t=nbaTeam
+// blkpg=blocks/game, dds=double-doubles/season, drag=FG%drag, my=myTeam, fa=leagueFA, st=NBAstatus
+// blk/dd booleans kept for badge display only — scoring uses blkpg/dds
+const RAW = [
+  // FTX 90-100
+  {n:'Nikola Jokic',a:31,s:59033114,f:100,t:'DEN',blk:false,dd:true,blkpg:0.9,dds:55,drag:false,my:false,fa:false,st:'',note:'55 DD. Generational at 31, but dynasty window closing fast.'},
+  {n:'Luka Doncic',a:27,s:49500000,f:99.6,t:'LAL',blk:false,dd:true,blkpg:0.3,dds:30,drag:true,my:false,fa:false,st:'',note:'33.5 PPG. FG% drag (.476) hurts tie-breaker category.'},
+  {n:'Victor Wembanyama',a:22,s:16868246,f:97.52,t:'SA',blk:true,dd:true,blkpg:3.1,dds:42,drag:false,my:false,fa:false,st:'',note:'3.1 BLK + 42 DD. Highest dynasty ceiling in the league. Age 22, cheap.'},
+  {n:'Scottie Barnes',a:25,s:41754690,f:97.45,t:'TOR',blk:true,dd:true,blkpg:1.4,dds:30,drag:false,my:false,fa:false,st:'',note:'30 DD + 1.4 BLK. Two-way monster at 25. $41.75M yr1 of max ext — fair for this production level.'},
+  {n:'Jalen Johnson',a:24,s:30000000,f:95.42,t:'ATL',blk:false,dd:true,blkpg:0.5,dds:49,drag:false,my:false,fa:false,st:'',note:'49 DD, 22.5/10.3/7.9. Elite all-around at 24.'},
+  {n:'Cade Cunningham',a:25,s:50105628,f:95.19,t:'DET',blk:false,dd:true,blkpg:0.4,dds:38,drag:false,my:false,fa:false,st:'',note:'38 DD. Floor general at 25. $50.1M max bites dynasty upside hard.'},
+  {n:'Bam Adebayo',a:28,s:49500000,f:93.13,t:'MIA',blk:false,dd:true,blkpg:0.7,dds:35,drag:false,my:false,fa:false,st:'',note:'35 DD. MIA anchor. Age/salary narrow dynasty window.'},
+  {n:'Alperen Sengun',a:23,s:35642202,f:92.7,t:'HOU',blk:false,dd:true,blkpg:0.8,dds:34,drag:false,my:false,fa:false,st:'',note:'34 DD, 6.2 AST. Most complete young center not named Jokic.'},
+  {n:'Tyrese Maxey',a:25,s:37958760,f:91.66,t:'PHI',blk:false,dd:false,blkpg:0.2,dds:3,drag:false,my:false,fa:false,st:'',note:'28.3 PPG. Near-peak age window at 25.'},
+  {n:'Karl-Anthony Towns',a:30,s:57078728,f:91.28,t:'NY',blk:false,dd:true,blkpg:0.7,dds:56,drag:false,my:true,fa:false,st:'',note:'56 DD. FTX elite but age 30 + $57M salary compress dynasty value.'},
+  // FTX 85-90
+  {n:'Kevin Durant',a:37,s:43902439,f:89.34,t:'HOU',blk:false,dd:false,blkpg:0.7,dds:8,drag:false,my:true,fa:false,st:'',note:'Elite production (89.34) but age 37 = near-zero dynasty value.'},
+  {n:'James Harden',a:36,s:28000000,f:89.2,t:'CLE',blk:false,dd:false,blkpg:0.3,dds:0,drag:true,my:true,fa:false,st:'UFA',note:'Declined $40.6M player option 6/29/26. Projected 2yr/$56M (~$28M yr1) new CLE deal. Top-15 FTX producer. $12M salary drop = major value play for 2-yr window. FG% drag already priced into FTX score.'},
+  {n:'Onyeka Okongwu',a:25,s:16100000,f:88.68,t:'ATL',blk:true,dd:false,blkpg:1.6,dds:10,drag:false,my:true,fa:false,st:'',note:'⚠️ Extension eligible 3yr/$76.6M Oct 1 — sell BEFORE it\'s signed. Best dynasty asset at current $16.1M. Age 25, elite BLK.'},
+  {n:'Jamal Murray',a:29,s:50105628,f:88.32,t:'DEN',blk:false,dd:false,blkpg:0.3,dds:5,drag:false,my:false,fa:false,st:'',note:'88.32 FTX, but $50M salary at 29 limits dynasty ceiling.'},
+  {n:'Derrick White',a:31,s:28100000,f:87.34,t:'BOS',blk:true,dd:false,blkpg:1.3,dds:5,drag:false,my:false,fa:false,st:'',note:'1.3 BLK, .902 FT%. Versatile. Age 31 flag.'},
+  {n:'Shai Gilgeous-Alexander',a:27,s:40805150,f:86.42,t:'OKC',blk:false,dd:false,blkpg:0.4,dds:5,drag:false,my:false,fa:false,st:'',note:'31.1 PPG. Prime window. OKC building around him.'},
+  {n:'Amen Thompson',a:23,s:12258609,f:86.35,t:'HOU',blk:false,dd:true,blkpg:0.5,dds:20,drag:false,my:false,fa:false,st:'',note:'20 DD on a bargain deal. Athletic upside still unlocking.'},
+  {n:'Jaylen Brown',a:29,s:57078728,f:85.78,t:'BOS',blk:false,dd:false,blkpg:0.4,dds:5,drag:false,my:false,fa:false,st:'',note:'Great FTX, but $57M at 29 is heavy.'},
+  {n:'Deni Avdija',a:25,s:13125000,f:85.61,t:'POR',blk:false,dd:false,blkpg:0.5,dds:8,drag:false,my:false,fa:false,st:'',note:'24.2 PPG in POR at 25. Morant arrival improves POR competitiveness — role stays intact.'},
+  {n:'Evan Mobley',a:25,s:50105628,f:85.58,t:'CLE',blk:true,dd:true,blkpg:1.7,dds:27,drag:false,my:false,fa:false,st:'',note:'27 DD + 1.7 BLK. Elite two-way, but $50M deal bites.'},
+  {n:'Paolo Banchero',a:23,s:41250000,f:85.54,t:'ORL',blk:false,dd:false,blkpg:0.4,dds:8,drag:false,my:false,fa:false,st:'',note:'22.2/8.4/5.2. Salary slightly heavy for dynasty stage.'},
+  {n:'Donovan Clingan',a:22,s:7519920,f:85.41,t:'POR',blk:true,dd:true,blkpg:1.7,dds:37,drag:false,ftdrag:true,my:false,fa:false,st:'',note:'37 DD + 1.7 BLK on rookie deal. ~.600 FT% is a drag. Morant trade grows his role in POR. Dynasty gem despite FT% caveat.'},
+  {n:'Cooper Flagg',a:20,s:14517480,f:85.15,t:'DAL',blk:false,dd:false,blkpg:0.6,dds:8,drag:false,my:false,fa:false,st:'',note:'85.15 FTX at 19. Now 20 entering yr2. Dynasty ceiling untouched.'},
+  {n:'Donovan Mitchell',a:29,s:50105628,f:85.03,t:'CLE',blk:false,dd:false,blkpg:0.3,dds:4,drag:false,my:false,fa:false,st:'',note:'27.9 PPG. Signed CLE extension $50.1M yr1. Late prime window.'},
+  {n:'Julius Randle',a:31,s:30864198,f:84.72,t:'BKN',blk:false,dd:true,blkpg:0.4,dds:15,drag:false,my:false,fa:false,st:'',note:'15 DD. BKN move. Age 31 limits dynasty return.'},
+  {n:'Kawhi Leonard',a:35,s:50000000,f:84.61,t:'LAC',blk:false,dd:false,blkpg:0.4,dds:5,drag:false,my:false,fa:false,st:'',note:'27.9 PPG when healthy. Age 35 + injury history = dynasty risk.'},
+  {n:'Nickeil Alexander-Walker',a:27,s:14403710,f:83.86,t:'ATL',blk:false,dd:false,blkpg:0.3,dds:2,drag:false,my:false,fa:false,st:'',note:'20.8 PPG, reasonable salary at 27.'},
+  {n:'LaMelo Ball',a:24,s:40770520,f:83.72,t:'MIN',blk:false,dd:false,blkpg:0.3,dds:5,drag:false,my:false,fa:false,st:'',note:'20.1/4.8/7.1 in 72 games. Traded to MIN for Naz Reid + picks. Now pairs with Ant Edwards + KAT — elite team context. Watch KAT usage shift. LaMelo AST stays elite.'},
+  {n:'Chet Holmgren',a:24,s:41250000,f:83.44,t:'OKC',blk:true,dd:false,blkpg:1.9,dds:8,drag:false,my:false,fa:false,st:'',note:'1.9 BLK. Signed 4yr max ext; yr1 $41.25M. Elite profile but salary now reflects it.'},
+  {n:'Jabari Smith Jr.',a:23,s:23643411,f:83.33,t:'HOU',blk:false,dd:false,blkpg:0.5,dds:5,drag:false,my:false,fa:false,st:'',note:'2.3 3PM + 6.9 REB. New deal $23.6M — reasonable at 23.'},
+  // FTX 80-85
+  {n:'Ryan Rollins',a:23,s:4000000,f:82.09,t:'MIL',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'Breakout 2025-26 on a $4M deal. Extreme surplus value.'},
+  {n:'Trey Murphy III',a:26,s:27000000,f:81.92,t:'NO',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:'',note:'21.5 PPG + 3.2 3PM at 26. Peak window.'},
+  {n:'Matas Buzelis',a:21,s:5455560,f:81.87,t:'CHI',blk:true,dd:false,blkpg:1.5,dds:8,drag:false,my:false,fa:false,st:'',note:'1.5 BLK at 21 on cheap rookie deal. Dynasty riser.'},
+  {n:'Brandon Ingram',a:29,s:40000000,f:81.29,t:'TOR',blk:false,dd:false,blkpg:0.4,dds:5,drag:false,my:false,fa:false,st:'',note:'21.5 PPG. $40M at 29 is heavy. Dynasty window closing.'},
+  {n:'Naz Reid',a:26,s:23275862,f:80.97,t:'CHA',blk:false,dd:false,blkpg:0.6,dds:8,drag:false,my:false,fa:false,st:'',note:'13.6/6.2 in CHA. Underrated.'},
+  {n:'Derik Queen',a:21,s:5416080,f:80.84,t:'NO',blk:false,dd:true,blkpg:0.4,dds:14,drag:false,my:false,fa:false,st:'',note:'14 DD as a rookie at 21. Dynasty upside trajectory rising.'},
+  {n:'Jalen Duren',a:22,s:9615393,f:80.83,t:'DET',blk:false,dd:true,blkpg:0.8,dds:41,drag:false,ftdrag:true,my:false,fa:false,st:'RFA',note:'RFA — DET QO $9.6M. 41 DD on rookie deal but ~.575 FT% is a real drag. Dynasty asset with FT% caveat. Re-sign expected.'},
+  {n:'LeBron James',a:41,s:1000000,f:80.26,t:'LAL',blk:false,dd:false,blkpg:0.5,dds:10,drag:false,my:false,fa:false,st:'UFA',note:'UFA as of 6/30/26. $1M placeholder — update when deal signed. Warriors frontrunners; LAL negotiating. 24+ PPG/8 REB/8 AST still elite production. Score will adjust automatically when real salary is entered.'},
+{n:'Austin Reaves',a:28,s:46250000,f:88,t:'LAL',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:'',note:'Signed 4yr/$185M (6/24/26). 23.3/5.5/4.7 in 51 games — elite producer, injury-limited year. $46.25M yr1 salary is heavy but production justifies. LAL #1 option if LeBron leaves.'},
+  {n:'Kon Knueppel',a:20,s:10015680,f:79.89,t:'CHA',blk:false,dd:false,blkpg:0.2,dds:3,drag:false,my:false,fa:false,st:'',note:'18.5 PPG + 3.4 3PM at age 20.'},
+  {n:'Josh Giddey',a:23,s:25000000,f:79.85,t:'CHI',blk:false,dd:true,blkpg:0.2,dds:28,drag:false,my:true,fa:false,st:'',note:'28 DD, 9.1 AST. CHI lead facilitator. Good dynasty value at 23.'},
+  {n:'Mikal Bridges',a:29,s:33482143,f:79.77,t:'NY',blk:false,dd:false,blkpg:0.4,dds:4,drag:false,my:false,fa:false,st:''},
+  {n:'Jalen Brunson',a:29,s:37739521,f:79.72,t:'NY',blk:false,dd:false,blkpg:0.2,dds:3,drag:false,my:false,fa:false,st:'',note:'26.0 PPG. Salary fine but age 29 window narrowing.'},
+  {n:'OG Anunoby',a:28,s:42500000,f:79.43,t:'NY',blk:false,dd:false,blkpg:0.5,dds:4,drag:false,my:false,fa:false,st:'',note:'16.7/5.2 + 1.6 ST. $42M is heavy at 28.'},
+  {n:'Toumani Camara',a:26,s:18080358,f:78.93,t:'POR',blk:false,dd:false,blkpg:0.5,dds:5,drag:false,my:false,fa:false,st:'',note:'Signed POR extension ($18M/yr). No longer a bargain.'},
+  {n:'Brandon Miller',a:23,s:15104626,f:78.46,t:'CHA',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:'',note:'20.2 PPG + 3.1 3PM at 23. CHA building around him.'},
+  {n:'Stephon Castle',a:21,s:9560520,f:78.39,t:'SA',blk:false,dd:false,blkpg:0.4,dds:5,drag:false,my:false,fa:false,st:'',note:'16.7/5.3/7.4 at 21. Rare playmaker upside.'},
+  {n:'De\'Aaron Fox',a:28,s:49500000,f:78.21,t:'SA',blk:false,dd:false,blkpg:0.3,dds:4,drag:false,my:false,fa:false,st:'',note:'18.6/6.2 AST. SAS at $49.5M yr1 new deal. Salary premium; prime window narrowing at 28.'},
+  // FTX 75-80
+  {n:'Rudy Gobert',a:34,s:36500000,f:77.98,t:'MIN',blk:true,dd:true,blkpg:1.6,dds:33,drag:false,ftdrag:true,my:false,fa:false,st:'',note:'33 DD + 1.6 BLK but ~.650 FT% is a real category drain. Age 34 kills dynasty floor.'},
+  {n:'Pascal Siakam',a:32,s:48924624,f:77.95,t:'IND',blk:false,dd:false,blkpg:0.4,dds:8,drag:false,my:false,fa:false,st:'',note:'24.0 PPG. Age 32 + $49M = shrinking dynasty return.'},
+  {n:'Reed Sheppard',a:22,s:11108880,f:77.8,t:'HOU',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:true,fa:false,st:'',note:'2.8 3PM + 1.5 ST in HOU. Young 3&D on a fair deal. ⚠️ TRADE TARGET — other team offered Gillespie (declined). Counter: Bailey + future 1st, or Bailey straight. DO NOT include George in any counter.'},
+  {n:'Immanuel Quickley',a:27,s:32500000,f:76.57,t:'TOR',blk:false,dd:false,blkpg:0.2,dds:3,drag:false,my:false,fa:false,st:''},
+  {n:'Jaden McDaniels',a:25,s:26200000,f:76.42,t:'MIN',blk:false,dd:false,blkpg:0.5,dds:4,drag:false,my:false,fa:false,st:''},
+  {n:'Russell Westbrook',a:31,s:28223215,f:75.9,t:'SAC',blk:false,dd:false,blkpg:0.3,dds:8,drag:false,my:false,fa:false,st:'',note:'Age 31. Surprisingly productive in SAC.'},
+  {n:'CJ McCollum',a:34,s:30666666,f:75.74,t:'ATL',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'Age 34. ATL. Dynasty value minimal.'},
+  // FTX 70-75
+  {n:'Kyle Filipowski',a:22,s:3000000,f:75.21,t:'UTA',blk:false,dd:false,blkpg:0.5,dds:8,drag:false,my:false,fa:false,st:'',note:'11.4/7.2 at 22 on a cheap deal. UTA rebuild dynasty sleeper.'},
+  {n:'Kel\'el Ware',a:22,s:4443360,f:74.86,t:'MIL',blk:true,dd:false,blkpg:1.1,dds:5,drag:false,my:false,fa:false,st:'',note:'1.1 BLK at 22, cheap deal.'},
+  {n:'Jeremiah Fears',a:19,s:7420040,f:74.83,t:'NO',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'14.3 PPG at age 19. Rare prospect with a long runway.'},
+  {n:'Dyson Daniels',a:23,s:25000000,f:74.76,t:'ATL',blk:false,dd:false,blkpg:0.4,dds:3,drag:false,my:false,fa:false,st:'',note:'2.0 ST elite steal rate. Defensive anchor in ATL.'},
+  {n:'Collin Gillespie',a:27,s:10714286,f:74.31,t:'PHO',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'12.7 PPG + 2.9 3PM. Cheap role player.'},
+  {n:'Devin Booker',a:29,s:57078728,f:74.26,t:'PHO',blk:false,dd:false,blkpg:0.2,dds:3,drag:false,my:false,fa:true,st:'',note:'AVAILABLE — league FA. 26.1 PPG. $57M salary is the problem.'},
+  {n:'Wendell Carter Jr.',a:27,s:18102000,f:74.21,t:'ORL',blk:false,dd:false,blkpg:0.7,dds:8,drag:false,my:false,fa:false,st:''},
+  {n:'Payton Pritchard',a:28,s:7232143,f:74.2,t:'BOS',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'17.0 PPG + 2.7 3PM. Well below market deal.'},
+  {n:'Michael Porter Jr.',a:28,s:40806150,f:73.75,t:'BKN',blk:false,dd:false,blkpg:0.3,dds:5,drag:false,my:false,fa:false,st:'',note:'24.2 PPG + 3.4 3PM. $40M salary, injury history.'},
+  {n:'Saddiq Bey',a:27,s:6440678,f:73.7,t:'NO',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:'',note:'17.7 PPG on a cheap deal.'},
+  {n:'Myles Turner',a:30,s:26584164,f:73.51,t:'MIL',blk:true,dd:false,blkpg:1.6,dds:5,drag:false,my:false,fa:false,st:'',note:'1.6 BLK specialist. Age 30 limits dynasty floor.'},
+  {n:'Neemias Queta',a:26,s:2667944,f:71.98,t:'BOS',blk:true,dd:false,blkpg:1.3,dds:3,drag:false,my:false,fa:false,st:'',note:'1.3 BLK + $2.7M deal. Outstanding BLK value per dollar.'},
+  {n:'Anthony Black',a:22,s:10106316,f:71.96,t:'ORL',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:'',note:'15.0/3.8/3.7 + 1.4 ST at 22. Two-way guard ascending.'},
+  {n:'Nicolas Claxton',a:27,s:25352272,f:70.98,t:'CHI',blk:true,dd:false,blkpg:1.1,dds:5,drag:false,ftdrag:true,my:false,fa:false,st:'',note:'1.1 BLK + elite FG% but ~.640 FT% is a drag. Efficient otherwise.'},
+  {n:'Jalen Suggs',a:25,s:32400000,f:70.78,t:'ORL',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:'',note:'Salary ($32M) is heavy relative to production at 25.'},
+  {n:'Keyonte George',a:22,s:6563925,f:70.18,t:'UTA',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'Age 22, cheap deal in UTA rebuild. High dynasty upside.'},
+  // FTX 65-70
+  {n:'Jarace Walker',a:22,s:6665520,f:69.87,t:'IND',blk:false,dd:false,blkpg:0.5,dds:5,drag:false,my:false,fa:false,st:'',note:'11.6/5.1 cheap deal at 22. Dynasty development upside.'},
+  {n:'DeMar DeRozan',a:36,s:24750000,f:69.87,t:'SAC',blk:false,dd:false,blkpg:0.2,dds:3,drag:false,my:false,fa:false,st:'',note:'18.4 PPG at 36. Impressive but zero dynasty value.'},
+  {n:'Quentin Grimes',a:26,s:8700000,f:69.84,t:'PHI',blk:false,dd:false,blkpg:0.3,dds:2,drag:false,my:false,fa:false,st:''},
+  {n:'Jaime Jaquez Jr.',a:25,s:5939141,f:69.24,t:'MIL',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:'',note:'15.4/5.0/4.7 on a cheap deal. Solid value.'},
+  {n:'Moussa Diabate',a:24,s:2461462,f:68.49,t:'CHA',blk:true,dd:false,blkpg:1.0,dds:3,drag:false,my:false,fa:false,st:'',note:'1.0 BLK at 24, $2.5M deal. Cheapest BLK option.'},
+  {n:'Jay Huff',a:28,s:2349578,f:68.44,t:'IND',blk:true,dd:false,blkpg:1.9,dds:3,drag:false,my:false,fa:false,st:'',note:'1.9 BLK on minimum deal. Pure blocks value.'},
+  {n:'Zion Williamson',a:25,s:39446090,f:67.97,t:'NO',blk:false,dd:false,blkpg:0.4,dds:5,drag:false,ftdrag:true,my:false,fa:false,st:'',note:'21.0 PPG + elite athleticism but ~.680 FT% is a drag. Injury risk + $39M.'},
+  {n:'Naji Marshall',a:28,s:9428571,f:67.95,t:'DAL',blk:false,dd:false,blkpg:0.4,dds:3,drag:false,my:false,fa:false,st:''},
+  {n:'Alex Sarr',a:21,s:12370680,f:67.92,t:'WAS',blk:true,dd:false,blkpg:2.0,dds:8,drag:false,my:false,fa:false,st:'',note:'2.0 BLK at 21. WAS cornerstone. Dynasty ceiling is enormous.'},
+  {n:'Jarrett Allen',a:28,s:28000000,f:67.63,t:'CLE',blk:false,dd:true,blkpg:0.8,dds:20,drag:false,my:false,fa:false,st:'',note:'20 DD + elite FG% (.638).'},
+  {n:'Andrew Nembhard',a:26,s:18102000,f:67.1,t:'IND',blk:false,dd:false,blkpg:0.3,dds:4,drag:false,my:false,fa:false,st:'',note:'7.7 AST + 16.9 PPG. Underrated.'},
+  {n:'Jaren Jackson Jr.',a:26,s:49000000,f:67.05,t:'UTA',blk:true,dd:false,blkpg:1.4,dds:8,drag:false,my:false,fa:false,st:'',note:'1.4 BLK but $49M deal drags dynasty value significantly.'},
+  {n:'P.J. Washington',a:28,s:19813044,f:67.02,t:'DAL',blk:false,dd:false,blkpg:0.5,dds:5,drag:false,my:false,fa:false,st:'',note:'$19.8M new deal at 28. Solid role player, salary is fair.'},
+  {n:'Stephen Curry',a:38,s:62587158,f:66.71,t:'GS',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'$62.6M at age 38 = lowest dynasty score in the pool.'},
+  {n:'Deandre Ayton',a:27,s:8104000,f:66.35,t:'LAL',blk:false,dd:false,blkpg:0.6,dds:8,drag:false,my:false,fa:false,st:'',note:'12.5/8.0 + .671 FG% on below-market deal.'},
+  {n:'Ace Bailey',a:19,s:9523080,f:66.19,t:'UTA',blk:false,dd:false,blkpg:0.4,dds:5,drag:false,my:false,fa:false,st:'',note:'#5 pick 2025. 13.8/4.2/1.8 full season but 18.3 PPG post-ASB in 23 games. Real trajectory. ⚠️ UTA has the #2 pick in 2026 draft — more talent arriving, potential role competition. Dynasty ceiling elite if UTA usage holds. Trade value: Reed Sheppard + pick is fair ask.'},
+  {n:'Maxime Raynaud',a:23,s:2150918,f:66,t:'SAC',blk:false,dd:false,blkpg:0.5,dds:10,drag:false,my:true,fa:false,st:'',note:'12.5/7.5 on $2.15M deal. Elite surplus. Confirmed still on SAC (no trade).'},
+  {n:'Giannis Antetokounmpo',a:31,s:58456566,f:65.99,t:'MIA',blk:false,dd:true,blkpg:0.8,dds:25,drag:false,ftdrag:true,my:false,fa:false,st:'',note:'Traded to MIA. Down year (65.99 FTX). ~.640 FT% is a drag. Age 31 + $58.5M — dynasty value collapsed.'},
+  {n:'Ayo Dosunmu',a:26,s:19310345,f:65.85,t:'MIN',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:''},
+  {n:'John Collins',a:28,s:26580000,f:65.73,t:'LAC',blk:false,dd:false,blkpg:0.5,dds:8,drag:false,my:false,fa:false,st:''},
+  {n:'Carlton Carrington',a:20,s:4900000,f:65.29,t:'WAS',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'Age 20 WAS starter on a cheap deal. Dynasty timeline very favorable.'},
+  {n:'Devin Vassell',a:25,s:27000000,f:65.13,t:'SA',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:''},
+  // FTX 60-65
+  {n:'Noah Clowney',a:21,s:3398640,f:64.45,t:'BKN',blk:false,dd:false,blkpg:0.5,dds:5,drag:false,my:false,fa:false,st:'',note:'12.3 PPG at 21 in BKN rebuild. Cheap.'},
+  {n:'Precious Achiuwa',a:26,s:6000000,f:64.35,t:'UFA',blk:false,dd:false,blkpg:0.6,dds:5,drag:false,my:false,fa:false,st:'UFA',note:'UFA. Cheap versatile big.'},
+  {n:'Tre Jones',a:26,s:8000000,f:63.03,t:'CHI',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:''},
+  {n:'Cason Wallace',a:22,s:7420806,f:62.97,t:'OKC',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:'',note:'Age 22 in OKC system. Cheap and developing.'},
+  {n:'Kyshawn George',a:22,s:3108000,f:62.28,t:'WAS',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:true,fa:false,st:'',note:'⚠️ WAS roster log jam — Dybantsa+AD+Trae+Sarr all eating usage. Monitor role in preseason. Age 22, $3.1M = hold if getting minutes, sell if log jam stalls development.'},
+  {n:'Mark Williams',a:24,s:11728395,f:62.15,t:'PHO',blk:false,dd:false,blkpg:0.8,dds:8,drag:false,my:false,fa:false,st:''},
+  {n:'Bobby Portis Jr.',a:31,s:13445754,f:62,t:'MIA',blk:false,dd:false,blkpg:0.4,dds:5,drag:false,my:false,fa:false,st:''},
+  {n:'Kevin Porter Jr.',a:26,s:5390700,f:61.56,t:'MIL',blk:false,dd:false,blkpg:0.3,dds:2,drag:false,my:false,fa:false,st:''},
+  {n:'Bilal Coulibaly',a:21,s:9240012,f:61.31,t:'WAS',blk:false,dd:false,blkpg:0.4,dds:3,drag:false,my:false,fa:false,st:'',note:'11.7 PPG + 1.3 ST at 21 in WAS. Dynasty ascending.'},
+  {n:'Shaedon Sharpe',a:23,s:20089287,f:60.76,t:'POR',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:'',note:'20.8 PPG at 23. Morant arrival may reduce his usage. Monitor.'},
+  {n:'Dillon Brooks',a:30,s:21124110,f:60.54,t:'PHO',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:''},
+  {n:'Jock Landale',a:30,s:2296274,f:60.45,t:'ATL',blk:false,dd:false,blkpg:0.5,dds:5,drag:false,my:false,fa:false,st:''},
+  {n:'Ivica Zubac',a:29,s:19550160,f:60.04,t:'IND',blk:false,dd:true,blkpg:0.5,dds:24,drag:false,my:false,fa:false,st:'',note:'24 DD + 10.6 REB. Efficient big.'},
+  // FTX 50-60
+  {n:'Isaiah Collier',a:21,s:2763960,f:59.56,t:'UTA',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'7.2 AST at 21 on a cheap deal. Dynasty playmaker prospect.'},
+  {n:'Brandon Williams',a:32,s:14104000,f:59.26,t:'DAL',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:''},
+  {n:'Oso Ighodaro',a:23,s:2296271,f:59.13,t:'PHO',blk:false,dd:false,blkpg:0.5,dds:5,drag:false,my:false,fa:false,st:'',note:'.653 FG% at 23. Cheap deal.'},
+  {n:'Pelle Larsson',a:25,s:2296271,f:59.02,t:'MIA',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:''},
+  {n:'Ajay Mitchell',a:24,s:2850000,f:58.95,t:'OKC',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'OKC depth piece on $2.85M.'},
+  {n:'Tari Eason',a:25,s:5675766,f:58.84,t:'HOU',blk:false,dd:false,blkpg:0.5,dds:4,drag:false,my:false,fa:false,st:''},
+  {n:'Jordan Goodwin',a:27,s:5864198,f:58.66,t:'PHO',blk:false,dd:false,blkpg:0.3,dds:2,drag:false,my:false,fa:false,st:''},
+  {n:'Darius Garland',a:26,s:42166510,f:58.65,t:'LAC',blk:false,dd:false,blkpg:0.2,dds:3,drag:true,my:false,fa:false,st:'',note:'Crashed from ~90 projected to 58.65 actual. LAC move. $42M salary is the dynasty killer.'},
+  {n:'Dylan Harper',a:20,s:12989040,f:58.61,t:'SA',blk:false,dd:false,blkpg:0.3,dds:4,drag:false,my:false,fa:false,st:'',note:'Age 20 in SA. Dynasty upside with time.'},
+  {n:'Davion Mitchell',a:27,s:11600000,f:57.52,t:'MIA',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:''},
+  {n:'Daniss Jenkins',a:24,s:1000000,f:57.21,t:'DET',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'$1M deal. Extreme surplus if he maintains production.'},
+  {n:'Day\'Ron Sharpe',a:24,s:6250000,f:56.75,t:'BKN',blk:false,dd:false,blkpg:0.5,dds:5,drag:false,my:false,fa:false,st:''},
+  {n:'Coby White',a:26,s:12888889,f:56.08,t:'CHA',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:''},
+  {n:'AJ Green',a:26,s:2301587,f:55.87,t:'MIL',blk:false,dd:false,blkpg:0.2,dds:1,drag:false,my:false,fa:false,st:'',note:'3.0 3PM on a $2.3M deal. Sniper at value price.'},
+  {n:'Daniel Gafford',a:27,s:17263584,f:55.79,t:'DAL',blk:false,dd:false,blkpg:0.9,dds:8,drag:false,my:false,fa:false,st:''},
+  {n:'Isaiah Joe',a:26,s:11323006,f:55.41,t:'DET',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:''},
+  {n:'Isaiah Hartenstein',a:28,s:28500000,f:54.48,t:'OKC',blk:false,dd:false,blkpg:0.8,dds:8,drag:false,my:false,fa:false,st:''},
+  {n:'Santi Aldama',a:25,s:17007043,f:54.46,t:'MEM',blk:false,dd:false,blkpg:0.5,dds:5,drag:false,my:false,fa:false,st:''},
+  {n:'Jalen Smith',a:26,s:9000000,f:53.82,t:'CHI',blk:false,dd:false,blkpg:0.6,dds:5,drag:false,my:false,fa:false,st:''},
+  {n:'Ryan Kalkbrenner',a:24,s:2411090,f:53.49,t:'CHA',blk:true,dd:false,blkpg:1.5,dds:5,drag:false,my:false,fa:false,st:'',note:'1.5 BLK + .753 FG% on $2.4M deal. BLK value at minimum cost.'},
+  {n:'Luke Kornet',a:30,s:10450000,f:53.39,t:'SA',blk:false,dd:false,blkpg:0.7,dds:5,drag:false,my:false,fa:false,st:''},
+  {n:'De\'Anthony Melton',a:28,s:2296274,f:51.93,t:'GS',blk:false,dd:false,blkpg:0.3,dds:2,drag:false,my:false,fa:false,st:''},
+  {n:'Collin Murray-Boyles',a:21,s:6649560,f:51.83,t:'TOR',blk:false,dd:false,blkpg:0.4,dds:3,drag:false,my:false,fa:false,st:'',note:'21-year-old developing in TOR system.'},
+  {n:'Walter Clayton Jr.',a:23,s:4190520,f:51.06,t:'MEM',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:''},
+  {n:'Tre Johnson',a:20,s:8649600,f:50.69,t:'WAS',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'12.2 PPG at 20 in WAS. Dynasty timeline very early.'},
+  {n:'Danny Wolf',a:22,s:2941440,f:50.55,t:'BKN',blk:false,dd:false,blkpg:0.5,dds:4,drag:false,my:false,fa:false,st:''},
+  {n:'Anfernee Simons',a:27,s:27678571,f:50.2,t:'CHI',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'14.3 PPG in CHI. $27M deal compresses dynasty return.'},
+  // FTX 40-50
+  {n:'Ja\'Kobe Walter',a:21,s:3811800,f:49.31,t:'TOR',blk:false,dd:false,blkpg:0.3,dds:2,drag:false,my:false,fa:false,st:'',note:'Age 21, cheap deal. Dynasty development upside.'},
+  {n:'Egor Demin',a:20,s:6889200,f:48.92,t:'BKN',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:false,st:'',note:'Age 20. Long runway for European-trained playmaker.'},
+  {n:'Goga Bitadze',a:26,s:8333333,f:47.69,t:'ORL',blk:false,dd:false,blkpg:0.8,dds:5,drag:false,my:false,fa:false,st:'',note:'Projected 74.1 FTX but actual was only 47.69. Down year.'},
+  {n:'Taylor Hendricks',a:22,s:7805900,f:44.53,t:'MEM',blk:false,dd:false,blkpg:0.5,dds:4,drag:false,my:false,fa:false,st:'',note:'Age 22. Dynasty hold — production should improve significantly.'},
+  {n:'Anthony Davis',a:33,s:58456566,f:42.25,t:'WAS',blk:false,dd:false,blkpg:0.8,dds:10,drag:false,my:false,fa:false,st:'',note:'FTX collapsed to 42.25. $58.5M salary. Dynasty value = zero.'},
+  {n:'Domantas Sabonis',a:30,s:44472000,f:35.56,t:'SAC',blk:false,dd:true,blkpg:0.5,dds:12,drag:false,my:false,fa:false,st:'',note:'12 DD but FTX dropped to 35.56. Age 30 + $44M = dynasty concern.'},
+  // FTX 20-35
+  {n:'Trae Young',a:27,s:49500000,f:28.16,t:'WAS',blk:false,dd:false,blkpg:0.1,dds:2,drag:true,my:false,fa:false,st:'',note:'FTX collapsed from ~85 projected to 28.16 actual. WAS move. $49.5M. Dynasty dead weight. FG% drag.'},
+  // Sub-20 FTX
+  {n:'Walker Kessler',a:24,s:4878938,f:13.2,t:'UTA',blk:true,dd:false,blkpg:2.1,dds:8,drag:false,ftdrag:true,my:false,fa:false,st:'RFA',note:'RFA. Injury-shortened 2025-26. When healthy: elite BLK (~2.1/game), .703 FG% but ~.600 FT% drag. Age 24 = buy-low target despite FT% caveat.'},
+  // 2026 Draft Prospects — FTX = 0 (not yet played; score reflects age/salary/positional value)
+  {n:'Aday Mara (2026 #12)',a:21,s:6750000,f:0,t:'OKC',blk:true,dd:false,blkpg:1.5,dds:5,drag:false,my:false,fa:false,st:'ROOK',note:'🎯 TARGET 1:6 PICK — 7\'2" C, Michigan. OKC #12 pick. $6.75M yr1. BLK specialist profile; shot-blocking rare at this age/salary. Best BLK-specialist target in this class.'},
+  {n:'Hannes Steinbach (2026 #14)',a:21,s:6250000,f:0,t:'CHA',blk:true,dd:false,blkpg:0.8,dds:3,drag:false,my:false,fa:false,st:'ROOK',note:'BACKUP 1:6 PICK — 7\'0" PF/C, Washington. CHA #14 pick. $6.25M yr1. CHA in rebuild = immediate starter role likely. BLK upside in high-usage situation.'},
+  // DNP / Injury — My Roster
+  {n:'Damian Lillard',a:36,s:13398000,f:3,t:'POR',blk:false,dd:false,blkpg:0.2,dds:0,drag:true,my:true,fa:false,st:'',note:'⚠️ INJURY YEAR — FTX:3 reflects did not play 2025-26. Ja Morant arrival at POR = crowded backcourt. Monitor: Lillard may be traded to clear space. Healthy Lillard + new deal ~$13M is extreme salary efficiency vs. All-Star production. Player option $14.1M for 27-28. Use name recognition + cheap salary as trade bait if health clears.'},
+  // GG Jackson II — MEM/POR trade impact is MIXED, not a clean win
+  {n:'GG Jackson II',a:21,s:2780000,f:68,t:'MEM',blk:false,dd:false,blkpg:0.3,dds:6,drag:false,my:true,fa:false,st:'',note:'⚠️ MEM/POR TRADE: MIXED. Morant gone (PG) = some creation opens, BUT Jerami Grant arrives (18.6 PPG SF) — GG\'s DIRECT position competitor. Grant projects as MEM starting SF. Kris Murray also came from POR. Forward rotation is now crowded. MEM exercised GG\'s option = they see future value, but 2026-27 role is diminished vs. expectation. Monitor preseason depth chart closely — Grant is the bridge, GG is the future.'},
+
+  // ── 2026 NBA DRAFT ROOKIES ─────────────────────────────────────────────────
+  // FTX = projected Year 1 Fantrax point value based on draft position, team context, college profile.
+  // Rookie scale salaries confirmed June 2026. All scores are projections — mark [PROJ].
+  {n:'AJ Dybantsa (2026 #1)',a:21,s:14700000,f:72,t:'WAS',blk:false,dd:false,blkpg:0.5,dds:5,drag:false,my:false,fa:false,st:'ROOK',note:'[PROJ] WAS #1 pick. BYU: 25.5/6.8/3.7 + 1.1 ST, .510 FG%, .331 3P%. Elite SF — first pick since John Wall. WAS log jam (Sarr+Trae+AD) compresses yr1 usage but Dybantsa IS the franchise cornerstone. Dynasty ceiling = generational if health holds.'},
+  {n:'Darryn Peterson (2026 #2)',a:19,s:13600000,f:63,t:'UTA',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:'ROOK',note:'[PROJ] UTA #2 pick. 6\'6" two-way G/SF, Kansas. One of the best guard prospects in a decade. Missed 11 games (cramping). UTA loaded (Ace Bailey + Jaren Jackson) — usage may cap yr1 FTX. Dynasty hold: yr2-3 usage spike expected as UTA rebuilds around this backcourt.'},
+  {n:'Cameron Boozer (2026 #3)',a:19,s:11800000,f:70,t:'MEM',blk:true,dd:true,blkpg:0.8,dds:20,drag:false,my:false,fa:false,st:'ROOK',note:'[PROJ] MEM #3 pick. Duke: 22.5/10.2/4.1 + 1.4 ST + .391 3P%. Most NBA-ready prospect in class. MEM cleared Morant — Boozer gets a featured starter role immediately. 20 DD projection grounded in his college rebound volume. Dynasty top-10 ceiling.'},
+  {n:'Caleb Wilson (2026 #4)',a:19,s:10900000,f:55,t:'CHI',blk:false,dd:false,blkpg:0.4,dds:5,drag:false,my:false,fa:false,st:'ROOK',note:'[PROJ] CHI #4 pick. UNC: "jump-out-of-the-gym" forward with elite motor. Raw but one of the highest ceilings in this class. CHI has Giddey (28 DD) + Buzelis — Wilson may come off bench yr1. Dynasty: patience required, upside well exceeds yr1 production.'},
+  {n:'Keaton Wagler (2026 #5)',a:21,s:9900000,f:58,t:'LAC',blk:false,dd:false,blkpg:0.3,dds:3,drag:false,my:false,fa:false,st:'ROOK',note:'[PROJ] LAC #5 pick (via IND). Illinois: led team to Final Four. Polished 3&D wing, more NBA-ready than most in class. LAC has Garland + Collins — Wagler slots as immediate rotation wing. Year 1 usage is real.'},
+  {n:'Mikel Brown Jr. (2026 #6)',a:18,s:8860000,f:60,t:'BKN',blk:false,dd:false,blkpg:0.3,dds:2,drag:false,my:false,fa:false,st:'ROOK',note:'🎯 YOUR PICK (1:6 BKN) — Louisville: 18.2/4.7/3.3 + 1.2 ST, 41/34/84 splits as a freshman. 18yo lead guard — Louisville\'s highest pick in 36 years. Missed 14 games (back). BKN rebuild = immediate starting role at PG. Compare to Dylan Harper yr1 (58.61 FTX) — similar trajectory. Dynasty: top-5 ceiling if back holds and shooting develops.'},
+  {n:'Darius Acuff Jr. (2026 #7)',a:19,s:8400000,f:65,t:'SAC',blk:false,dd:false,blkpg:0.2,dds:5,drag:false,my:false,fa:false,st:'ROOK',note:'[PROJ] SAC #7 pick. Arkansas: 23.0 PPG + 6.6 APG — SEC Player of Year, Bob Cousy Award (1st freshman ever). Elite creator. SAC has DeRozan + Westbrook + Maxime Raynaud — crowded, but Acuff\'s playmaking earns minutes. Higher yr1 FTX than most rookies given college creation volume.'},
+  {n:'Kingston Flemings (2026 #8)',a:20,s:8000000,f:55,t:'ATL',blk:false,dd:false,blkpg:0.3,dds:2,drag:false,my:false,fa:false,st:'ROOK',note:'[PROJ] ATL #8 pick. Houston: strong shooting + top Combine agility scores. ATL has Jalen Johnson + Dyson Daniels — Flemings adds depth at wing. Usage may be limited yr1. Dynasty: medium ceiling; solid 3&D profile.'},
+  {n:'Morez Johnson Jr. (2026 #9)',a:21,s:7700000,f:52,t:'DAL',blk:true,dd:true,blkpg:0.7,dds:10,drag:false,my:false,fa:false,st:'ROOK',note:'[PROJ] DAL #9 pick. Michigan PF/C. DAL has Gafford + P.J. Washington — Johnson is developmental frontcourt piece. BLK potential at PF/C profile. Year 1 raw; dynasty buy-low if role expands in year 2.'},
+  {n:'Brayden Burries (2026 #10)',a:20,s:7400000,f:50,t:'MIL',blk:false,dd:false,blkpg:0.3,dds:2,drag:false,my:false,fa:false,st:'ROOK',note:'[PROJ] MIL #10 pick. Arizona: two-way switchable defender. MIL won\'t rush him (Turner + Middleton + Portis ahead). Dynasty: long runway if shooting develops. Hard to unlock value in yr1 with that rotation.'},
+  {n:'Yaxel Lendeborg (2026 #11)',a:22,s:7100000,f:48,t:'GS',blk:true,dd:true,blkpg:0.8,dds:10,drag:false,my:false,fa:false,st:'ROOK',note:'[PROJ] GS #11 pick. Michigan PF/C. GS transition year (Curry + Butler in final windows) — Lendeborg is the long-term big. Limited yr1 role. BLK upside unlocks as minutes expand in year 2+.'},
+  {n:'Nate Ament (2026 #13)',a:22,s:6900000,f:44,t:'MIL',blk:false,dd:false,blkpg:0.3,dds:2,drag:false,my:false,fa:false,st:'ROOK',note:'[PROJ] MIA #13 pick, immediately traded to MIL on draft night. Tennessee SF. Trade-on-night-of-draft is mild dynasty caution — MIA valued other assets. MIL now has Ament + Burries as back-to-back rookie forwards. Crowded rotation: yr1 role limited.'},
+  {n:'Noa Essengue (CHI, 2026)',a:19,s:5701200,f:30,t:'CHI',blk:false,dd:false,blkpg:0.3,dds:2,drag:false,my:true,fa:false,st:'ROOK',note:'[PROJ] YOUR ROSTER — CHI late 1st round pick. French forward from Ratiopharm Ulm (Germany). Born Dec 2006, 19yo. Minors/development year projected for 2026-27. CHI crowded but Essengue is the long-term SF project. Hold in Minors; re-evaluate at yr2 preseason.'},
+
+  // ── MISSING ESTABLISHED STARS ─────────────────────────────────────────────
+  // FTX estimated from profile; salary = best available estimate for 2026-27
+  {n:'Jalen Williams',a:25,s:38000000,f:88,t:'OKC',blk:true,dd:false,blkpg:1.0,dds:6,drag:false,my:false,fa:false,st:'',note:'[FTX est.] OKC co-star alongside SGA + Chet. ~24 PPG/5 REB/1.3 ST/1.0 BLK. Age 25, $38M — high value at peak age. OKC dynasty window is wide open. Dynasty top-10 asset.'},
+  {n:'Anthony Edwards',a:25,s:43029000,f:91,t:'MIN',blk:false,dd:false,blkpg:0.5,dds:6,drag:false,my:false,fa:false,st:'',note:'[FTX est.] ~27 PPG elite scorer, peak 25. MIN now has Ant + LaMelo (traded from CHA) — elite backcourt. $43M/yr super-max. Best guard dynasty asset not named SGA. 2-year prime window fully open.'},
+  {n:'Ja Morant',a:26,s:40055556,f:87,t:'POR',blk:false,dd:false,blkpg:0.4,dds:8,drag:false,my:false,fa:false,st:'',note:'[FTX est.] Traded MEM→POR. ~25 PPG/8 AST, elite penetration. POR has Clingan + Deni Avdija + Lillard (injured). Morant = POR centerpiece at 26. $40M/yr. Dynasty: age 26 is absolute peak. Watch injury recurrence as main risk.'},
+  {n:'Franz Wagner',a:24,s:34000000,f:84,t:'ORL',blk:false,dd:true,blkpg:0.5,dds:10,drag:false,my:false,fa:false,st:'',note:'[FTX est.] ORL cornerstone. ~22 PPG/5 REB/4 AST at 24. Near-max extension year 2. Pairs with Banchero + Anthony Black + Clingan-less frontcourt. Dynasty ceiling is elite — one of the cleanest 2-year dynasty holds in the league.'},
+  {n:'Jayson Tatum',a:28,s:56350000,f:73,t:'BOS',blk:false,dd:false,blkpg:0.5,dds:8,drag:false,my:false,fa:false,st:'',note:'[FTX est.] Achilles recovery — returned in under 10 months per reporting. Reduced FTX reflects fewer games + rust. $56.35M salary. 2026-27 = full-health return season. Dynasty: hold if acquired below market; don\'t overpay at this salary level.'},
+  {n:'Tyrese Haliburton',a:26,s:42296510,f:3,t:'IND',blk:false,dd:false,blkpg:0.2,dds:0,drag:false,my:false,fa:false,st:'',note:'[FTX est.] MISSED 2025-26 SEASON (injury — same timeline as Lillard/DiVincenzo). Elite playmaker when healthy (~20 PPG/10 AST in prior peaks). $42M/yr. Dynasty: buy-low candidate if price is right. Full return expected 2026-27. Watch IND preseason for usage clarity.'},
+  {n:'Josh Hart',a:30,s:18000000,f:63,t:'NY',blk:false,dd:false,blkpg:0.3,dds:5,drag:false,my:false,fa:false,st:'',note:'[FTX est.] NY glue guy. ~8 PPG/7 REB/2.5 AST + 1.5 ST. Under contract. Useful in roto but dynasty ceiling is capped at role-player level. Age 30, $18M.'},
+  {n:'Kristaps Porzingis',a:30,s:30000000,f:56,t:'BOS',blk:true,dd:false,blkpg:0.9,dds:5,drag:false,my:false,fa:false,st:'',note:'[FTX est.] BOS. Injury-prone but elite when healthy (~14 PPG/0.9 BLK). $30M salary. Age 30 limits dynasty ceiling. BLK bonus is real when he stays on court — which is never guaranteed.'},
+  {n:'Khris Middleton',a:34,s:22100000,f:57,t:'MIL',blk:false,dd:false,blkpg:0.2,dds:3,drag:false,my:false,fa:false,st:'',note:'[FTX est.] MIL veteran. ~14 PPG/1.5 3PM. Age 34 + health concerns = no dynasty window. Roto depth only. $22M salary.'},
+
+  // ── FA POOL — Actual Fantrax FTX from Cap Rules Pool (2025-26 season) ──────
+  {n:'Donte DiVincenzo',a:29,s:11990000,f:76.31,t:'MIN',blk:false,dd:false,blkpg:0.2,dds:2,drag:false,my:false,fa:true,st:'',note:'⚠️ ACHILLES INJURY — MISS 2025-26 SEASON. Fantrax FTX (76.31) = pre-injury projection, NOT actual games played. DO NOT START — IR all year. Dynasty buy-low: return expected Oct 2026. When healthy: elite 3&D G at $12M is extreme value. MIN crowded backcourt may be issue.'},
+  {n:'Andrew Wiggins',a:31,s:28223215,f:75.9,t:'MIA',blk:true,dd:false,blkpg:1.0,dds:2,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 15.4/4.8/2.0 3PM/1.1 ST/1.0 BLK. $28.2M. Cleanest all-around wing in the pool. Age 31 limits dynasty ceiling but production is immediate.'},
+  {n:'Royce O\'Neale',a:33,s:10125000,f:67.1,t:'CHA',blk:false,dd:false,blkpg:0.4,dds:2,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. PHX→CHA trade (same package as Grayson Allen, June 28). 3&D role player at $10.1M. Age 33 limits dynasty upside. Roto depth claim.'},
+  {n:'Jake LaRavia',a:24,s:6000000,f:65.8,t:'LAL',blk:false,dd:false,blkpg:0.5,dds:1,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 8.2/4.0/1.8 + 1.3 ST at 24 on $6M. Young 3&D upside in LAL system. Dynasty sleeper at this price point.'},
+  {n:'Joel Embiid',a:32,s:57985752,f:65.2,t:'PHI',blk:true,dd:true,blkpg:1.2,dds:10,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 26.9 PPG/1.2 BLK/10 DD. $58M is the dynasty killer at age 32 with injury history. Production is real; dynasty value is not.'},
+  {n:'Jrue Holiday',a:36,s:32400000,f:64.74,t:'POR',blk:false,dd:true,blkpg:0.1,dds:9,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 16.3 PPG/6.1 APG/2.6 3PM/9 DD. POR backcourt (Morant/Henderson) will cap role. $32.4M + age 36 = pure roto, zero dynasty. Claim only if streaming.'},
+  {n:'Collin Sexton',a:27,s:19000000,f:64.68,t:'UFA',blk:false,dd:false,blkpg:0.1,dds:1,drag:false,my:false,fa:true,st:'UFA',note:'⚠️ PROJ SALARY: ~$18-20M. UFA — Fantrax $1M IS A PLACEHOLDER, not his real salary. .485 FG%/.855 FT%/15.4 PPG at 27. Efficient scorer. Best value guard UFA in the pool post Reed Sheppard scenario.'},
+  {n:'Jerami Grant',a:32,s:34206898,f:64.25,t:'MEM',blk:false,dd:false,blkpg:0.6,dds:0,drag:false,my:false,fa:false,st:'',note:'POR→MEM in Morant deal. 18.6 PPG/2.4 3PM. Direct SF competition for GG Jackson at MEM. $34.2M at 32. Grant is the bridge; GG is the future — sell high on Grant if received in trade.'},
+  {n:'Keldon Johnson',a:26,s:17500000,f:63.9,t:'SA',blk:false,dd:true,blkpg:0.1,dds:5,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 13.2/5.4 + .519 FG%. $17.5M at age 26. Efficient enough to be useful; not enough to be a dynasty asset.'},
+  {n:'Grayson Allen',a:30,s:18125000,f:62.12,t:'CHA',blk:false,dd:false,blkpg:0.3,dds:0,drag:true,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. PHX→CHA June 28. 16.5 PPG/3.1 3PM/1.4 ST. .403 FG% = drag flag. $18.1M. CHA rebuild may increase role. Drag penalty costs dynasty ceiling.'},
+  {n:'Kris Dunn',a:32,s:5426400,f:60.31,t:'LAC',blk:false,dd:false,blkpg:0.2,dds:0,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 1.6 ST elite steal rate on $5.4M. Age 32 kills dynasty floor. Steals specialist — roto depth only.'},
+  {n:'Tristan da Silva',a:25,s:3991200,f:60.06,t:'ORL',blk:false,dd:false,blkpg:0.3,dds:0,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 9.9/3.7 + .884 FT% at 25 on $4M. ORL depth wing. Dynasty upside depends on Wagner/Banchero usage creating room.'},
+  {n:'Dennis Schroder',a:32,s:14104000,f:59.26,t:'CLE',blk:false,dd:true,blkpg:0.2,dds:3,drag:true,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. .405 FG% drag. 10.8 PPG/4.9 APG. Age 32 + drag = roto floor only.'},
+  {n:'Bruce Brown',a:29,s:9500000,f:58.52,t:'UFA',blk:false,dd:false,blkpg:0.2,dds:1,drag:false,my:false,fa:true,st:'UFA',note:'⚠️ PROJ SALARY: ~$8-10M. UFA. 7.9 PPG/3.9 REB/1.0 ST. Versatile glue guy. Age 29 = relevant 2-year window. Cheap depth claim.'},
+  {n:'Kevin Huerter',a:27,s:17991071,f:58.18,t:'DET',blk:false,dd:false,blkpg:0.5,dds:1,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 10.0 PPG/1.4 3PM. $18M at 27. 3PT role player — ceiling is capped.'},
+  {n:'Ron Holland',a:20,s:8657280,f:57.81,t:'DET',blk:false,dd:false,blkpg:0.3,dds:2,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 8.2 PPG/1.2 ST at age 20 on $8.7M. DET rebuild = long development runway. Dynasty buy-low.'},
+  {n:'Moses Moody',a:24,s:11574075,f:57.63,t:'GS',blk:false,dd:false,blkpg:0.6,dds:0,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 12.1 PPG/2.5 3PM at 24. GS wing on $11.6M. Dynasty value tied to GS transition post-Curry era.'},
+  {n:'Marcus Smart',a:32,s:7500000,f:57.13,t:'UFA',blk:false,dd:false,blkpg:0.4,dds:0,drag:true,my:false,fa:true,st:'UFA',note:'⚠️ PROJ SALARY: ~$6-8M. UFA. 1.4 ST elite steal rate. .395 FG% drag flag kills dynasty ceiling. Age 32. Steals-only roto depth.'},
+  {n:'Jaylin Williams',a:24,s:8450000,f:56.46,t:'OKC',blk:true,dd:true,blkpg:0.6,dds:6,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 7.2 PPG/5.5 REB/0.6 BLK/6 DD at 24 on $8.5M. OKC depth behind SGA + Chet + J. Williams. Dynasty sleeper.'},
+  {n:'Jamal Shead',a:23,s:1955377,f:56.4,t:'TOR',blk:false,dd:true,blkpg:0.2,dds:2,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 6.6 PPG/5.4 APG at 23 on $2M. TOR rebuild = usage room. Dynasty playmaker upside is real at this price.'},
+  {n:'Paul George',a:36,s:51666090,f:55.57,t:'PHI',blk:false,dd:false,blkpg:0.4,dds:2,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 17.3 PPG/2.7 3PM/1.7 ST. $51.7M + age 36 + injury history = dynasty dead weight. Roto only.'},
+  {n:'Jimmy Butler',a:36,s:54126450,f:54.8,t:'GS',blk:false,dd:true,blkpg:0.2,dds:3,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 20.0 PPG/.519 FG%/1.4 ST. $54M + age 36 = zero dynasty window. Roto only.'},
+  {n:'Javonte Green',a:32,s:3000000,f:54.89,t:'UFA',blk:false,dd:false,blkpg:0.3,dds:1,drag:false,my:false,fa:true,st:'UFA',note:'⚠️ PROJ SALARY: ~$3-4M. UFA. 7.0 PPG/1.0 ST. Active defender. Minimum-deal depth only.'},
+  {n:'Cameron Johnson',a:30,s:20543478,f:54.51,t:'DEN',blk:false,dd:false,blkpg:0.4,dds:1,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. 12.2 PPG/2.0 3PM on $20.5M. Age 30 caps dynasty ceiling.'},
+
+  // ── ADDITIONAL DEPTH / UFAs ────────────────────────────────────────────────
+  {n:'Draymond Green',a:36,s:10500000,f:54,t:'GS',blk:false,dd:false,blkpg:0.6,dds:8,drag:true,ftdrag:true,my:true,fa:false,st:'UFA',note:'⚠️ YOUR ROSTER — UFA. $0 in current cap calc; use ~$10.5M for planning. 68 GP: 8.4 PPG/5.5 AST/1.5 3PM but .418 FG% + .702 FT% = BOTH drag flags. Dynasty value near zero at 36. Keep only on short-term deal; let walk if price rises.'},
+  {n:'Klay Thompson',a:35,s:9800000,f:53,t:'MIL',blk:false,dd:false,blkpg:0.2,dds:1,drag:false,my:false,fa:false,st:'',note:'[FTX est.] Veteran SG. 11 PPG/3.5 3PM declining. $9.8M — fair for shooting depth. Age 35 = 2-year absolute ceiling. Pure 3PT roto depth; zero dynasty.'},
+  {n:'Brook Lopez',a:38,s:12000000,f:48,t:'LAC',blk:true,dd:false,blkpg:1.2,dds:3,drag:false,my:false,fa:true,st:'',note:'AVAILABLE in Cap Rules. Age 38 but still logging 1.2 BLK. Vet-min role. Zero dynasty value. BLK-only roto claim at minimum.'},
+  {n:'Kyle Kuzma',a:31,s:16900000,f:59,t:'WAS',blk:false,dd:false,blkpg:0.4,dds:4,drag:false,my:false,fa:false,st:'',note:'[FTX est.] WAS forward. 18+ PPG. May be trade bait as WAS rebuilds around Dybantsa+Sarr. $16.9M at 31. Sell high if received in trade.'},
+  {n:'Nikola Vucevic',a:35,s:14000000,f:55,t:'CHI',blk:false,dd:true,blkpg:0.4,dds:15,drag:false,my:false,fa:false,st:'',note:'[FTX est.] CHI veteran. 15 DD + 13 PPG/9 REB. $14M at 35. Zero dynasty ceiling. DD category value in 9-cat only.'},
+  {n:'Jordan Clarkson',a:33,s:13000000,f:52,t:'UTA',blk:false,dd:false,blkpg:0.2,dds:1,drag:false,my:false,fa:false,st:'',note:'[FTX est.] UTA scorer. 15 PPG/2.5 3PM off bench. $13M at 33. Pure scoring depth, zero dynasty upside.'},
+  {n:'Robert Williams III',a:27,s:13000000,f:42,t:'LAC',blk:true,dd:false,blkpg:1.0,dds:5,drag:false,my:false,fa:false,st:'',note:'[FTX est.] Injury-limited (FTX depressed by missed games). When healthy: elite BLK + FG%. Buy-low target with roster depth behind him. 27yo ceiling is intact if legs hold.'},
+{n:'Kelly Oubre Jr.',a:29,s:14000000,f:50,t:'DET',blk:false,dd:false,blkpg:0.5,dds:3,drag:false,my:false,fa:false,st:'',note:'[FTX est.] DET wing. 15 PPG scorer. $14M at 29. Limited dynasty ceiling.'},
+];
+
+// Straight Outta Cap Space — Wakanda Kings roster
+const SO_ROSTER = new Set([
+  'Damian Lillard','Josh Giddey','Jaden McDaniels','Kawhi Leonard',
+  'Giannis Antetokounmpo','Collin Gillespie','Kevin Porter','Cason Wallace',
+  'Jaime Jaquez','Sandro Mamukelashvili','Jay Huff','Nikola Vucevic',
+  'GG Jackson','Cormac Ryan','Julian Reese'
+]);
+
+// Compute Byrd Score
+// FTX × AM × salaryFactor is the PRIMARY driver. BLK/DD bonuses are SECONDARY — added after, not multiplied.
+// blkpg × 74 avg games = season-total equivalent ÷ 17 (cap 14). Scale rewards total blocks logged, not rate.
+// dds = double-doubles per season ÷ 5 (cap 10).
+function blkB(bpg) { return Math.min(Math.round((bpg||0) * 74 / 17), 14); }
+function ddB(dds)  { return Math.min(Math.round((dds||0) / 5),   10); }
+const DATA = RAW.map(p => {
+  const salM = p.s / 1e6;
+  const sf = Math.max(0.75, Math.min(1.0, 1.15 - 0.40 * (salM / 65)));  // capped at 1.0 — cheap = no penalty, not a bonus
+  const base = p.f * am(p.a) * sf;
+  const drag = (p.drag ? -5 : 0) + (p.ftdrag ? -4 : 0);
+  const byrd = +(base + blkB(p.blkpg) + ddB(p.dds) + drag).toFixed(1);
+  const so = SO_ROSTER.has(p.n);  // on Straight Outta Cap Space — Wakanda Kings
+  return { ...p, byrd, so };
+});
+
+const MAX_BYRD = Math.max(...DATA.map(d => d.byrd));
+
+let curFilter = 'all', curSort = 'byrd', sortAsc = false;
+
+function setFilter(f, el) {
+  curFilter = f;
+  document.querySelectorAll('.filters .btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+function setSort(s, el) {
+  if (curSort === s) sortAsc = !sortAsc;
+  else { curSort = s; sortAsc = (s !== 'byrd' && s !== 'ftx'); }
+  ['sb','sf','ss','sa'].forEach(id => document.getElementById(id).classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+
+function tier(b) {
+  if (b >= 85) return 't-elite';   // Buy/Hold — elite dynasty asset
+  if (b >= 55) return 't-strong';  // Strong trade chip or hold
+  if (b >= 28) return 't-fair';    // Fair value, flip for upside
+  if (b >= 12) return 't-over';    // Below market — sell soon
+  return 't-alba';                  // Dead weight — drop or buy for pennies
+}
+function fmtSal(s) { return '$' + (s/1e6).toFixed(1) + 'M'; }
+function ageClass(a) {
+  if (a <= 22) return 'age-rise';
+  if (a <= 27) return 'age-peak';
+  if (a <= 32) return 'age-late';
+  return 'age-old';
+}
+function salClass(s) {
+  const m = s/1e6;
+  if (m >= 35) return 'sal-high';
+  if (m >= 15) return 'sal-mid';
+  return 'sal-low';
+}
+
+const TEAM_ESPN_R = {
+  ATL:'atl',BOS:'bos',BKN:'bkn',CHA:'cha',CHI:'chi',
+  CLE:'cle',DAL:'dal',DEN:'den',DET:'det',GS:'gs',
+  HOU:'hou',IND:'ind',LAC:'lac',LAL:'lal',MEM:'mem',
+  MIA:'mia',MIL:'mil',MIN:'min',NOP:'no',NY:'ny',
+  OKC:'okc',ORL:'orl',PHI:'phi',PHX:'phx',POR:'por',
+  SA:'sa',SAC:'sac',TOR:'tor',UTA:'uta',WAS:'was'
+};
+function teamLogoRank(t) {
+  const a = TEAM_ESPN_R[(t||'').toUpperCase()];
+  if (!a) return '';
+  return `<img src="https://a.espncdn.com/i/teamlogos/nba/500/${a}.png" onerror="this.style.visibility='hidden'" loading="lazy">`;
+}
+
+function render() {
+  const q = document.getElementById('search').value.toLowerCase();
+  let rows = DATA.filter(p => {
+    if (q && !p.n.toLowerCase().includes(q)) return false;
+    if (curFilter === 'elite')    return p.byrd >= 50;
+    if (curFilter === 'myroster') return p.my;
+    if (curFilter === 'available')return p.fa;
+    if (curFilter === 'soroster') return p.so;
+    if (curFilter === 'young')    return p.a <= 24;
+    return true;
+  });
+  rows.sort((a, b) => {
+    const key = {byrd:'byrd',ftx:'f',sal:'s',age:'a'}[curSort] || 'byrd';
+    return sortAsc ? a[key]-b[key] : b[key]-a[key];
+  });
+
+  const leagueLabel = curFilter === 'myroster' ? ' · Cap Rules: My Roster' :
+                      curFilter === 'available' ? ' · Cap Rules: Available FAs' :
+                      curFilter === 'soroster'  ? ' · Straight Outta: Wakanda Kings' : '';
+  document.getElementById('ci').textContent =
+    `${rows.length} players${leagueLabel}  ·  Byrd = (FTX × AM × Salary Factor) + BLK bonus + DD bonus  ·  2025-26 FTX`;
+
+  if (!rows.length) {
+    document.getElementById('tbody').innerHTML = '<tr><td colspan="7" class="empty">No players match.</td></tr>';
+    return;
+  }
+
+  document.getElementById('tbody').innerHTML = rows.map((p, i) => {
+    const t = tier(p.byrd);
+    const barW = Math.round((p.byrd / MAX_BYRD) * 100);
+    const ri = i + 1;
+    const badges = [];
+    if (p.my)              badges.push('<span class="badge badge-my">CR TEAM</span>');
+    if (p.so)              badges.push('<span class="badge badge-so">SO TEAM</span>');
+    if (p.fa)              badges.push('<span class="badge badge-fa">CR AVAIL</span>');
+    if (p.st === 'RFA')    badges.push('<span class="badge badge-rfa">RFA</span>');
+    if (p.st === 'UFA')    badges.push('<span class="badge badge-ufa">UFA</span>');
+    if (p.blk)             badges.push('<span class="badge badge-blk">BLK</span>');
+    if (p.dd)              badges.push('<span class="badge badge-dd">2D</span>');
+    if (p.drag)            badges.push('<span class="badge badge-drag">FG%↓ −5</span>');
+    if (p.ftdrag)          badges.push('<span class="badge badge-ftdrag">FT%↓ −4</span>');
+    const note = p.note ? `<div class="player-note">${p.note}</div>` : '';
+    return `<tr>
+      <td><span class="${ri<=3?'rank-top':'rank-num'}">${ri}</span></td>
+      <td><div class="team-cell">${teamLogoRank(p.t)}</div></td>
+      <td><div class="player-cell">
+        <div class="player-name">${p.n} ${badges.join('')}</div>
+        ${note}
+      </div></td>
+      <td><div class="byrd-cell ${t}">
+        <span class="byrd-val">${p.byrd}</span>
+        <div class="byrd-bar-wrap"><div class="byrd-bar" style="width:${barW}%"></div></div>
+      </div></td>
+      <td><span class="ftx-val">${p.f}</span></td>
+      <td><span class="${ageClass(p.a)}">${p.a}</span></td>
+      <td><span class="${salClass(p.s)}">${fmtSal(p.s)}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+render();
+</script>
+</body>
+</html>

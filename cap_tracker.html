@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI GM — Fantasy Basketball Cap Tracker</title>
+<style>
+:root {
+  --bg:#0d0f14;--surface:#161922;--surface2:#1e2330;--border:#2a3044;
+  --accent:#f5a623;--gold:#f5a623;--green:#27c97a;--blue:#4a9eff;
+  --red:#ff5252;--purple:#b47aff;--text:#e8ecf4;--muted:#7a8499;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;}
+
+/* HEADER */
+.header{padding:20px 28px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+.title{font-size:22px;font-weight:800;color:var(--accent);letter-spacing:-0.4px;}
+.league-tag{font-size:11px;color:var(--muted);background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:3px 9px;}
+
+/* CAP CARDS */
+.cap-cards{display:flex;gap:12px;padding:16px 28px;border-bottom:1px solid var(--border);flex-wrap:wrap;}
+.cap-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 18px;flex:1;min-width:180px;}
+.cap-card.focus{border-color:var(--accent);}
+.cc-yr{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin-bottom:3px;}
+.cc-used{font-size:20px;font-weight:800;margin-bottom:1px;}
+.cc-of{font-size:11px;color:var(--muted);margin-bottom:8px;}
+.cc-bar-wrap{height:7px;background:var(--border);border-radius:4px;}
+.cc-bar{height:100%;border-radius:4px;transition:width .4s ease;}
+.cc-space{font-size:12px;font-weight:700;margin-top:5px;}
+.sp-good{color:var(--green);}
+.sp-warn{color:var(--gold);}
+.sp-over{color:var(--red);}
+
+/* ALERTS */
+.alerts{padding:10px 28px;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border);}
+.alrt{border-radius:5px;padding:5px 10px;font-size:10px;display:flex;align-items:center;gap:5px;}
+.alrt.red{background:rgba(255,82,82,.1);border:1px solid rgba(255,82,82,.25);color:#ff9999;}
+.alrt.ylw{background:rgba(245,166,35,.1);border:1px solid rgba(245,166,35,.25);color:#f5c66f;}
+.alrt.blu{background:rgba(74,158,255,.1);border:1px solid rgba(74,158,255,.25);color:#7cb8ff;}
+.adot{width:5px;height:5px;border-radius:50%;background:currentColor;flex-shrink:0;}
+
+/* SECTION LABELS */
+.sec-hdr{padding:7px 28px;font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#fff;display:flex;align-items:center;justify-content:space-between;}
+.sec-hdr.active{background:#1d3a6e;}
+.sec-hdr.watch{background:#1a2e1a;}
+.sec-hdr.ir{background:#6e1d1d;}
+.sec-hdr.portal{background:#1a2450;}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;min-width:720px;}
+thead th{background:var(--surface);padding:8px 12px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);border-bottom:2px solid var(--border);white-space:nowrap;}
+thead th.r{text-align:right;}
+tbody tr{border-bottom:1px solid rgba(42,48,68,.5);transition:background .1s;}
+tbody tr:hover{background:rgba(30,35,48,.7);}
+tbody tr.dragging{opacity:.4;}
+tbody tr.drag-over{border-top:2px solid var(--accent);}
+td{padding:9px 12px;vertical-align:middle;}
+td.r{text-align:right;}
+
+/* PLAYER CELL */
+.pname{font-weight:700;font-size:13px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.ppos{font-size:10px;color:var(--muted);margin-top:1px;}
+.pnote{font-size:10px;color:#6a7a99;font-style:italic;margin-top:2px;max-width:220px;line-height:1.4;}
+
+/* BADGES */
+.bdg{font-size:9px;font-weight:700;border-radius:3px;padding:1px 5px;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap;}
+.b-lock{background:rgba(245,166,35,.15);color:var(--gold);border:1px solid rgba(245,166,35,.3);}
+.b-ufa{background:rgba(74,158,255,.1);color:#7cb8ff;border:1px solid rgba(74,158,255,.25);}
+.b-rfa{background:rgba(39,201,122,.1);color:var(--green);border:1px solid rgba(39,201,122,.25);}
+.b-ir{background:rgba(255,82,82,.12);color:#ff8888;border:1px solid rgba(255,82,82,.3);}
+.b-pend{background:rgba(180,122,255,.15);color:var(--purple);border:1px solid rgba(180,122,255,.3);}
+.b-rook{background:rgba(39,201,122,.08);color:#5de0a0;border:1px solid rgba(39,201,122,.2);}
+.b-fa{background:rgba(39,201,122,.15);color:var(--green);border:1px solid rgba(39,201,122,.35);}
+.b-trade{background:rgba(180,122,255,.2);color:#c89eff;border:1px solid rgba(180,122,255,.4);}
+
+/* SALARY */
+.sal{font-weight:700;font-size:13px;}
+.sal-hi{color:var(--red);}
+.sal-mid{color:var(--gold);}
+.sal-lo{color:var(--green);}
+.sal-zero{color:var(--muted);font-size:11px;font-weight:400;font-style:italic;}
+.sal-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:2px;}
+.sal-bar{height:3px;border-radius:2px;min-width:4px;}
+
+/* BYRD */
+.byrd{font-weight:800;font-size:13px;}
+.be{color:#27c97a;}.bs{color:#4a9eff;}.bf{color:#f5a623;}.bl{color:#ff9a3c;}.bx{color:var(--muted);font-size:11px;font-weight:400;}
+
+/* CAP PREVIEW (watchlist) */
+.cap-preview{font-size:10px;font-weight:600;white-space:nowrap;}
+
+/* ACTION BUTTONS */
+.actions{display:flex;gap:4px;flex-wrap:nowrap;}
+.btn{font-family:inherit;border-radius:5px;padding:4px 9px;font-size:11px;cursor:pointer;white-space:nowrap;font-weight:600;transition:all .15s;border:1px solid transparent;}
+.btn-watch{background:rgba(74,158,255,.1);color:#7cb8ff;border-color:rgba(74,158,255,.25);}
+.btn-watch:hover{background:rgba(74,158,255,.2);border-color:#4a9eff;}
+.btn-active{background:rgba(39,201,122,.12);color:var(--green);border-color:rgba(39,201,122,.3);}
+.btn-active:hover{background:rgba(39,201,122,.22);border-color:var(--green);}
+.btn-up,.btn-dn{background:var(--surface2);color:var(--muted);border-color:var(--border);padding:4px 7px;}
+.btn-up:hover,.btn-dn:hover{color:var(--text);border-color:var(--accent);}
+.btn-ir{background:rgba(255,82,82,.08);color:#ff9999;border-color:rgba(255,82,82,.2);}
+.btn-ir:hover{background:rgba(255,82,82,.18);border-color:var(--red);}
+.btn-del{background:rgba(255,82,82,.08);color:#ff8888;border-color:rgba(255,82,82,.2);padding:4px 7px;}
+.btn-del:hover{background:rgba(255,82,82,.18);border-color:var(--red);}
+.btn-add-main{background:var(--green);color:#000;border:none;border-radius:7px;padding:8px 18px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;}
+.btn-add-main:hover{background:#1fa862;}
+
+/* TOTALS ROW */
+.tot-row td{background:var(--surface2);border-top:2px solid var(--border);font-weight:700;font-size:13px;padding:10px 12px;}
+
+/* EMPTY */
+.empty-row td{color:var(--muted);font-size:12px;font-style:italic;padding:14px 12px;text-align:center;}
+
+/* MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;}
+.modal-bg.open{opacity:1;pointer-events:all;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;width:500px;max-width:95vw;max-height:90vh;overflow-y:auto;}
+.modal h2{font-size:16px;font-weight:800;color:var(--accent);margin-bottom:16px;}
+.form-row{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;}
+.form-group{display:flex;flex-direction:column;gap:4px;flex:1;min-width:120px;}
+.form-group label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);}
+.form-group input,.form-group select,.form-group textarea{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:7px 10px;color:var(--text);font-size:13px;font-family:inherit;outline:none;}
+.form-group input:focus,.form-group select:focus{border-color:var(--accent);}
+.form-group textarea{resize:vertical;min-height:60px;}
+.status-sel{display:flex;gap:6px;flex-wrap:wrap;}
+.status-sel label{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);cursor:pointer;}
+.modal-actions{display:flex;gap:8px;margin-top:16px;justify-content:flex-end;}
+.btn-cancel{background:var(--surface2);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:8px 16px;cursor:pointer;font-size:12px;font-family:inherit;}
+.btn-save{background:var(--accent);color:#000;border:none;border-radius:6px;padding:8px 18px;cursor:pointer;font-size:12px;font-weight:800;font-family:inherit;}
+/* AUTOCOMPLETE */
+.ac-wrap{position:relative;}
+.ac-list{position:absolute;top:calc(100% + 3px);left:0;right:0;background:var(--surface2);border:1px solid var(--accent);border-radius:8px;z-index:200;max-height:220px;overflow-y:auto;display:none;}
+.ac-list.open{display:block;}
+.ac-item{padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.ac-item:last-child{border-bottom:none;}
+.ac-item:hover,.ac-item.active{background:rgba(245,166,35,.12);}
+.ac-name{font-weight:600;color:var(--text);}
+.ac-meta{font-size:10px;color:var(--muted);text-align:right;white-space:nowrap;}
+.dest-row{display:flex;gap:8px;margin-bottom:12px;align-items:center;}
+.dest-row label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);white-space:nowrap;}
+.dest-btns{display:flex;gap:6px;}
+.dest-btn{padding:5px 12px;border-radius:5px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .15s;}
+.dest-btn.sel{border-color:var(--accent);color:var(--accent);background:rgba(245,166,35,.1);}
+.autofill-note{font-size:10px;color:var(--green);margin-top:3px;display:none;}
+.autofill-note.show{display:block;}
+
+/* DEPTH CHART */
+.depth-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;}
+@media(max-width:700px){.depth-grid{grid-template-columns:repeat(2,1fr);}}
+.depth-col-hdr{font-size:11px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent);padding-bottom:6px;border-bottom:2px solid var(--accent);margin-bottom:8px;}
+.depth-card{display:flex;align-items:center;justify-content:space-between;padding:7px 9px;background:var(--surface2);border-radius:7px;margin-bottom:5px;border:1px solid var(--border);gap:6px;transition:border-color .15s;}
+.depth-card:hover{border-color:var(--accent);}
+.depth-rank{font-size:10px;font-weight:800;color:var(--muted);min-width:14px;}
+.depth-info{flex:1;min-width:0;}
+.depth-name{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.depth-sub{font-size:10px;color:var(--muted);margin-top:1px;}
+.depth-byrd{text-align:right;flex-shrink:0;}
+.depth-score{font-size:14px;font-weight:900;line-height:1;}
+.depth-sal{font-size:9px;color:var(--muted);margin-top:1px;}
+.depth-badge-ir{font-size:8px;background:rgba(255,82,82,.18);color:var(--red);border-radius:3px;padding:1px 4px;margin-left:4px;vertical-align:middle;}
+.depth-badge-min{font-size:8px;background:rgba(122,132,153,.18);color:#a0a8b8;border-radius:3px;padding:1px 4px;margin-left:4px;vertical-align:middle;}
+
+/* WATCHLIST CAP IMPACT ROW */
+.impact-note{font-size:10px;padding:4px 12px 6px 36px;color:var(--muted);background:rgba(39,201,122,.03);border-bottom:1px solid rgba(42,48,68,.4);}
+
+/* FOOTER */
+.footer{padding:14px 28px;color:var(--muted);font-size:10px;border-top:1px solid var(--border);}
+</style>
+</head>
+<body>
+
+<!-- SETUP MODAL (first run) -->
+<div id="setup-bg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;align-items:center;justify-content:center;">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:32px 36px;max-width:400px;width:90%;">
+    <div style="font-size:20px;font-weight:800;color:var(--accent);margin-bottom:6px;">⚡ Welcome to AI GM</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:24px;">Enter your team name to get started. You can change it any time.</div>
+    <label style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);">Your Team Name</label>
+    <input id="setup-name" type="text" placeholder="e.g. Wakanda Kings" autocomplete="off"
+      style="width:100%;margin-top:6px;margin-bottom:20px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:10px 12px;font-size:14px;font-family:inherit;outline:none;"
+      onkeydown="if(event.key==='Enter')confirmSetup()">
+    <button onclick="confirmSetup()" style="width:100%;background:var(--accent);color:#0d0f14;border:none;border-radius:8px;padding:11px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;">Get Started →</button>
+  </div>
+</div>
+
+<!-- HEADER -->
+<div class="header">
+  <div>
+    <div class="title">⚡ Cap Scenario Builder</div>
+    <div class="league-tag" style="margin-top:4px" id="team-label">2026-27 Spotrac Salaries &nbsp;·&nbsp; Fantasy Cap $222M</div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <button class="btn-add-main" onclick="openModal('watch')">+ Add Player</button>
+    <button onclick="editTeamName()" style="background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:8px 12px;font-size:11px;cursor:pointer;font-family:inherit;">✎ Team</button>
+    <button onclick="resetToDefaults()" style="background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:8px 12px;font-size:11px;cursor:pointer;font-family:inherit;">↺ Reset</button>
+  </div>
+</div>
+
+<!-- CAP CARDS -->
+<div class="cap-cards" id="cap-cards"></div>
+
+<!-- ALERTS -->
+<div class="alerts" id="alerts-bar" style="display:none"></div>
+
+<!-- ACTIVE ROSTER -->
+<div class="sec-hdr active" id="active-hdr">
+  <span>🏀 ACTIVE ROSTER</span>
+  <span id="active-count" style="color:var(--muted);font-size:10px;font-weight:400"></span>
+</div>
+<div class="tbl-wrap">
+<table>
+<thead>
+  <tr>
+    <th style="width:32px"></th>
+    <th>Player</th>
+    <th class="r" style="width:120px">2026-27</th>
+    <th class="r" style="width:120px">2027-28</th>
+    <th class="r" style="width:120px">2028-29</th>
+    <th style="width:50px">FTX</th>
+    <th style="width:60px">Byrd</th>
+    <th style="width:190px">Actions</th>
+  </tr>
+</thead>
+<tbody id="active-tbody"></tbody>
+</table>
+</div>
+
+<!-- IR SECTION -->
+<div class="sec-hdr ir">🏥 INJURED RESERVE</div>
+<div class="tbl-wrap">
+<table>
+<thead>
+  <tr>
+    <th style="width:32px"></th>
+    <th>Player</th>
+    <th class="r" style="width:120px">2026-27</th>
+    <th class="r" style="width:120px">2027-28</th>
+    <th class="r" style="width:120px">2028-29</th>
+    <th style="width:50px">FTX</th>
+    <th style="width:60px">Byrd</th>
+    <th style="width:190px">Actions</th>
+  </tr>
+</thead>
+<tbody id="ir-tbody"></tbody>
+</table>
+</div>
+
+<!-- MINORS SECTION -->
+<div class="sec-hdr portal">📋 MINORS / STASH</div>
+<div class="tbl-wrap">
+<table>
+<thead>
+  <tr>
+    <th style="width:32px"></th>
+    <th>Player</th>
+    <th class="r" style="width:120px">2026-27</th>
+    <th class="r" style="width:120px">2027-28</th>
+    <th class="r" style="width:120px">2028-29</th>
+    <th style="width:50px">FTX</th>
+    <th style="width:60px">Byrd</th>
+    <th style="width:190px">Actions</th>
+  </tr>
+</thead>
+<tbody id="minors-tbody"></tbody>
+</table>
+</div>
+
+<!-- WATCHLIST -->
+<div class="sec-hdr watch" style="margin-top:8px;">
+  <span>🎯 WATCHLIST — FA Targets &amp; Trade Scenarios</span>
+  <span style="color:var(--muted);font-size:10px;font-weight:400">Add targets below · "→ Active" to test cap fit</span>
+</div>
+<div class="tbl-wrap">
+<table>
+<thead>
+  <tr>
+    <th></th>
+    <th>Player</th>
+    <th class="r" style="width:120px">2026-27</th>
+    <th class="r" style="width:120px">2027-28</th>
+    <th class="r" style="width:120px">2028-29</th>
+    <th style="width:50px">FTX</th>
+    <th style="width:60px">Byrd</th>
+    <th style="width:60px">Cap Impact</th>
+    <th style="width:190px">Actions</th>
+  </tr>
+</thead>
+<tbody id="watch-tbody"></tbody>
+</table>
+</div>
+
+<!-- DEPTH CHART -->
+<div class="sec-hdr" style="background:#1a1f2e;cursor:pointer;" onclick="toggleDepth()">
+  <span>📊 DEPTH CHART BY POSITION</span>
+  <span style="color:var(--muted);font-size:10px;font-weight:400" id="depth-toggle-label">Active · <span style="color:var(--red)">IR</span> · <span style="color:var(--muted)">Minors</span> &nbsp;·&nbsp; ranked by Byrd ▲</span>
+</div>
+<div id="depth-chart" style="padding:16px 28px 20px;border-bottom:1px solid var(--border);"></div>
+
+<!-- ADD PLAYER MODAL -->
+<div class="modal-bg" id="modal-bg" onclick="handleBgClick(event)">
+<div class="modal">
+  <h2>+ Add Player</h2>
+  <div class="dest-row">
+    <label>Add to</label>
+    <div class="dest-btns" id="dest-btns">
+      <button class="dest-btn" onclick="setDest('watch',this)">Watchlist</button>
+      <button class="dest-btn" onclick="setDest('active',this)">Active</button>
+      <button class="dest-btn" onclick="setDest('ir',this)">IR</button>
+      <button class="dest-btn sel" onclick="setDest('minors',this)">Minors</button>
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-group" style="flex:2;position:relative">
+      <label>Player Name *</label>
+      <div class="ac-wrap">
+        <input type="text" id="f-name" placeholder="Start typing a name…" autocomplete="off" oninput="acInput(this.value)" onkeydown="acKeydown(event)">
+        <div class="ac-list" id="ac-list"></div>
+      </div>
+      <div class="autofill-note" id="autofill-note">✓ Auto-filled from player database</div>
+    </div>
+    <div class="form-group">
+      <label>Position</label>
+      <input type="text" id="f-pos" placeholder="PG/SG/SF">
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-group">
+      <label>NBA Team</label>
+      <input type="text" id="f-team" placeholder="LAL">
+    </div>
+    <div class="form-group">
+      <label>Byrd Score</label>
+      <input type="number" id="f-byrd" placeholder="e.g. 78.5" step="0.1">
+    </div>
+    <div class="form-group">
+      <label>Type</label>
+      <select id="f-type">
+        <option value="fa">Free Agent</option>
+        <option value="trade">Trade Target</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-group">
+      <label>2026-27 Salary</label>
+      <input type="text" id="f-s1" placeholder="$25M or 25000000">
+    </div>
+    <div class="form-group">
+      <label>2027-28 Salary</label>
+      <input type="text" id="f-s2" placeholder="UFA / $26M">
+    </div>
+    <div class="form-group">
+      <label>2028-29 Salary</label>
+      <input type="text" id="f-s3" placeholder="UFA / RFA">
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-group" style="flex:1">
+      <label>Notes</label>
+      <textarea id="f-note" placeholder="Trade package, injury history, dynasty upside..."></textarea>
+    </div>
+  </div>
+  <div class="modal-actions">
+    <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+    <button class="btn-save" onclick="submitModal()" id="modal-save-btn">Add Player</button>
+  </div>
+</div>
+</div>
+
+<div class="footer">
+  Byrd scores from BYRD Rankings &nbsp;·&nbsp; Salaries from Spotrac (updated 6/29/26) &nbsp;·&nbsp; Fantasy cap $222M (26-27) / $244.2M (27-28) / $268.6M (28-29) &nbsp;·&nbsp; Drag players between sections to model trades &nbsp;·&nbsp; Cap math updates live
+</div>
+
+<script>
+// ─── INITIAL DATA ──────────────────────────────────────────────────────────
+let nextId = 1;
+const uid = () => nextId++;
+
+const CAP = [222000000, 244200000, 268620000];
+
+// ─── PLAYER DATABASE (for autocomplete) ────────────────────────────────────
+// Salaries from Spotrac (26-27). Byrd inputs match byrd_score_rankings.html RAW data.
+const PLAYER_DB = [
+  {n:'Nikola Jokic',       pos:'C',       t:'DEN', a:31, s:59033114, f:100,  blkpg:0.9, dds:55, drag:false, ftdrag:false, st:''},
+  {n:'Luka Doncic',        pos:'PG',      t:'LAL', a:27, s:49500000, f:99.6, blkpg:0.3, dds:30, drag:true,  ftdrag:false, st:''},
+  {n:'Victor Wembanyama',  pos:'C',       t:'SA',  a:22, s:16868246, f:97.52,blkpg:3.1, dds:42, drag:false, ftdrag:false, st:''},
+  {n:'Scottie Barnes',     pos:'PF',      t:'TOR', a:25, s:41754690, f:97.45,blkpg:1.4, dds:30, drag:false, ftdrag:false, st:''},
+  {n:'Jalen Johnson',      pos:'PF',      t:'ATL', a:24, s:30000000, f:95.42,blkpg:0.5, dds:49, drag:false, ftdrag:false, st:''},
+  {n:'Cade Cunningham',    pos:'PG',      t:'DET', a:25, s:50105628, f:95.19,blkpg:0.4, dds:38, drag:false, ftdrag:false, st:''},
+  {n:'Bam Adebayo',        pos:'C',       t:'MIA', a:28, s:49500000, f:93.13,blkpg:0.7, dds:35, drag:false, ftdrag:false, st:''},
+  {n:'Alperen Sengun',     pos:'C',       t:'HOU', a:23, s:35642202, f:92.7, blkpg:0.8, dds:34, drag:false, ftdrag:false, st:''},
+  {n:'Tyrese Maxey',       pos:'PG',      t:'PHI', a:25, s:37958760, f:91.66,blkpg:0.2, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Karl-Anthony Towns', pos:'C',       t:'NY',  a:30, s:57078728, f:91.28,blkpg:0.7, dds:56, drag:false, ftdrag:false, st:''},
+  {n:'Anthony Davis',      pos:'PF/C',    t:'WAS', a:33, s:58456566, f:42.25,blkpg:0.8, dds:10, drag:false, ftdrag:false, st:''},
+  {n:'Kevin Durant',       pos:'SF',      t:'HOU', a:37, s:43902439, f:89.34,blkpg:0.7, dds:8,  drag:false, ftdrag:false, st:''},
+  {n:'James Harden',       pos:'PG',      t:'CLE', a:36, s:28000000, f:89.2, blkpg:0.3, dds:0,  drag:true,  ftdrag:false, st:'UFA'},
+  {n:'Austin Reaves',      pos:'SG',      t:'LAL', a:28, s:46250000, f:88,   blkpg:0.3, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Onyeka Okongwu',     pos:'C',       t:'ATL', a:25, s:16100000, f:88.68,blkpg:1.6, dds:10, drag:false, ftdrag:false, st:''},
+  {n:'Jamal Murray',       pos:'PG',      t:'DEN', a:29, s:50105628, f:88.32,blkpg:0.3, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'Derrick White',      pos:'SG',      t:'BOS', a:31, s:28100000, f:87.34,blkpg:1.3, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'Shai Gilgeous-Alexander',pos:'PG', t:'OKC', a:27, s:40805150, f:86.42,blkpg:0.4, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'Amen Thompson',      pos:'SF',      t:'HOU', a:23, s:12258609, f:86.35,blkpg:0.5, dds:20, drag:false, ftdrag:false, st:''},
+  {n:'Jaylen Brown',       pos:'SG',      t:'BOS', a:29, s:57078728, f:85.78,blkpg:0.4, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'Deni Avdija',        pos:'SF',      t:'POR', a:25, s:13125000, f:85.61,blkpg:0.5, dds:8,  drag:false, ftdrag:false, st:''},
+  {n:'Evan Mobley',        pos:'C',       t:'CLE', a:25, s:50105628, f:85.58,blkpg:1.7, dds:27, drag:false, ftdrag:false, st:''},
+  {n:'Paolo Banchero',     pos:'PF',      t:'ORL', a:23, s:41250000, f:85.54,blkpg:0.4, dds:8,  drag:false, ftdrag:false, st:''},
+  {n:'Donovan Clingan',    pos:'C',       t:'POR', a:22, s:7519920,  f:85.41,blkpg:1.7, dds:37, drag:false, ftdrag:true,  st:''},
+  {n:'Cooper Flagg',       pos:'SF',      t:'DAL', a:20, s:14517480, f:85.15,blkpg:0.6, dds:8,  drag:false, ftdrag:false, st:''},
+  {n:'Donovan Mitchell',   pos:'SG',      t:'CLE', a:29, s:50105628, f:85.03,blkpg:0.3, dds:4,  drag:false, ftdrag:false, st:''},
+  {n:'Julius Randle',      pos:'PF',      t:'BKN', a:31, s:30864198, f:84.72,blkpg:0.4, dds:15, drag:false, ftdrag:false, st:''},
+  {n:'Kawhi Leonard',      pos:'SF',      t:'LAC', a:35, s:50000000, f:84.61,blkpg:0.4, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'Nickeil Alexander-Walker',pos:'SG',t:'ATL', a:27, s:14403710, f:83.86,blkpg:0.3, dds:2,  drag:false, ftdrag:false, st:''},
+  {n:'LaMelo Ball',        pos:'PG',      t:'MIN', a:24, s:40770520, f:83.72,blkpg:0.3, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'Chet Holmgren',      pos:'C',       t:'OKC', a:24, s:41250000, f:83.44,blkpg:1.9, dds:8,  drag:false, ftdrag:false, st:''},
+  {n:'Jabari Smith Jr.',   pos:'PF',      t:'HOU', a:23, s:23643411, f:83.33,blkpg:0.5, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'Ryan Rollins',       pos:'SG',      t:'MIL', a:23, s:4000000,  f:82.09,blkpg:0.2, dds:2,  drag:false, ftdrag:false, st:''},
+  {n:'Trey Murphy III',    pos:'SF',      t:'NO',  a:26, s:27000000, f:81.92,blkpg:0.3, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Matas Buzelis',      pos:'PF',      t:'CHI', a:21, s:5455560,  f:81.87,blkpg:1.5, dds:8,  drag:false, ftdrag:false, st:''},
+  {n:'Brandon Ingram',     pos:'SF',      t:'TOR', a:29, s:40000000, f:81.29,blkpg:0.4, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'Naz Reid',           pos:'C',       t:'CHA', a:26, s:23275862, f:80.97,blkpg:0.6, dds:8,  drag:false, ftdrag:false, st:''},
+  {n:'Derik Queen',        pos:'C',       t:'NO',  a:21, s:5416080,  f:80.84,blkpg:0.4, dds:14, drag:false, ftdrag:false, st:''},
+  {n:'Jalen Duren',        pos:'C',       t:'DET', a:22, s:9615393,  f:80.83,blkpg:0.8, dds:41, drag:false, ftdrag:true,  st:'RFA'},
+  {n:'LeBron James',       pos:'SF',      t:'LAL', a:41, s:1000000,  f:80.26,blkpg:0.5, dds:10, drag:false, ftdrag:false, st:'UFA'},
+  {n:'Kon Knueppel',       pos:'SG',      t:'CHA', a:20, s:10015680, f:79.89,blkpg:0.2, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Josh Giddey',        pos:'PG',      t:'CHI', a:23, s:25000000, f:79.85,blkpg:0.2, dds:28, drag:false, ftdrag:false, st:''},
+  {n:'Mikal Bridges',      pos:'SG',      t:'NY',  a:29, s:33482143, f:79.77,blkpg:0.4, dds:4,  drag:false, ftdrag:false, st:''},
+  {n:'Jalen Brunson',      pos:'PG',      t:'NY',  a:29, s:37739521, f:79.72,blkpg:0.2, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'OG Anunoby',         pos:'SF',      t:'NY',  a:28, s:42500000, f:79.43,blkpg:0.5, dds:4,  drag:false, ftdrag:false, st:''},
+  {n:'Toumani Camara',     pos:'SF',      t:'POR', a:26, s:18080358, f:78.93,blkpg:0.5, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'Brandon Miller',     pos:'SG',      t:'CHA', a:23, s:15104626, f:78.46,blkpg:0.3, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Stephon Castle',     pos:'PG',      t:'SA',  a:21, s:9560520,  f:78.39,blkpg:0.4, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:"De'Aaron Fox",       pos:'PG',      t:'SA',  a:28, s:49500000, f:78.21,blkpg:0.3, dds:4,  drag:false, ftdrag:false, st:''},
+  {n:'Rudy Gobert',        pos:'C',       t:'MIN', a:34, s:36500000, f:77.98,blkpg:1.6, dds:33, drag:false, ftdrag:true,  st:''},
+  {n:'Pascal Siakam',      pos:'PF',      t:'IND', a:32, s:48924624, f:77.95,blkpg:0.4, dds:8,  drag:false, ftdrag:false, st:''},
+  {n:'Reed Sheppard',      pos:'PG',      t:'HOU', a:22, s:11108880, f:77.8, blkpg:0.2, dds:2,  drag:false, ftdrag:false, st:''},
+  {n:'Immanuel Quickley',  pos:'PG',      t:'TOR', a:27, s:32500000, f:76.57,blkpg:0.2, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Jaden McDaniels',    pos:'SF',      t:'MIN', a:25, s:26200000, f:76.42,blkpg:0.5, dds:4,  drag:false, ftdrag:false, st:''},
+  {n:'Russell Westbrook',  pos:'PG',      t:'SAC', a:37, s:28223215, f:75.9, blkpg:0.3, dds:8,  drag:false, ftdrag:false, st:''},
+  {n:'CJ McCollum',        pos:'SG',      t:'ATL', a:34, s:30666666, f:75.74,blkpg:0.2, dds:2,  drag:false, ftdrag:false, st:''},
+  {n:'Kyle Filipowski',    pos:'C',       t:'UTA', a:22, s:3000000,  f:75.21,blkpg:0.5, dds:8,  drag:false, ftdrag:false, st:''},
+  {n:"Kel'el Ware",        pos:'C',       t:'MIL', a:22, s:4443360,  f:74.86,blkpg:1.1, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'Jeremiah Fears',     pos:'PG',      t:'NO',  a:19, s:7420040,  f:74.83,blkpg:0.2, dds:2,  drag:false, ftdrag:false, st:''},
+  {n:'Dyson Daniels',      pos:'SG',      t:'ATL', a:23, s:25000000, f:74.76,blkpg:0.4, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Collin Gillespie',   pos:'PG',      t:'PHO', a:27, s:10714286, f:74.31,blkpg:0.2, dds:2,  drag:false, ftdrag:false, st:''},
+  {n:'Devin Booker',       pos:'SG',      t:'PHO', a:29, s:57078728, f:74.26,blkpg:0.2, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Wendell Carter Jr.', pos:'C',       t:'ORL', a:27, s:18102000, f:74.21,blkpg:0.7, dds:8,  drag:false, ftdrag:false, st:''},
+  {n:'Payton Pritchard',   pos:'PG',      t:'BOS', a:28, s:7232143,  f:74.2, blkpg:0.2, dds:2,  drag:false, ftdrag:false, st:''},
+  {n:'Michael Porter Jr.', pos:'SF',      t:'BKN', a:28, s:40806150, f:73.75,blkpg:0.3, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'Saddiq Bey',         pos:'SF',      t:'NO',  a:27, s:6440678,  f:73.7, blkpg:0.3, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Myles Turner',       pos:'C',       t:'MIL', a:30, s:26584164, f:73.51,blkpg:1.6, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'Neemias Queta',      pos:'C',       t:'BOS', a:26, s:2667944,  f:71.98,blkpg:1.3, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Anthony Black',      pos:'SG',      t:'ORL', a:22, s:10106316, f:71.96,blkpg:0.3, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Nicolas Claxton',    pos:'C',       t:'CHI', a:27, s:25352272, f:70.98,blkpg:1.1, dds:5,  drag:false, ftdrag:true,  st:''},
+  {n:'Jalen Suggs',        pos:'SG',      t:'ORL', a:25, s:32400000, f:70.78,blkpg:0.3, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Keyonte George',     pos:'PG',      t:'UTA', a:22, s:6563925,  f:70.18,blkpg:0.2, dds:2,  drag:false, ftdrag:false, st:''},
+  {n:'Jarace Walker',      pos:'PF',      t:'IND', a:22, s:6665520,  f:69.87,blkpg:0.5, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'DeMar DeRozan',      pos:'SG',      t:'SAC', a:36, s:24750000, f:69.87,blkpg:0.2, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Kyshawn George',     pos:'SG',      t:'WAS', a:22, s:3108000,  f:68,   blkpg:0.3, dds:2,  drag:false, ftdrag:false, st:'RFA'},
+  {n:'Noa Essengue',       pos:'SF',      t:'UTA', a:19, s:5701200,  f:65,   blkpg:0.4, dds:3,  drag:false, ftdrag:false, st:''},
+  {n:'Julian Reese',       pos:'C',       t:'WAS', a:22, s:2000000,  f:62,   blkpg:0.7, dds:8,  drag:false, ftdrag:false, st:''},
+  {n:'Sandro Mamukelashvili',pos:'PF',   t:'LAL', a:26, s:12093023, f:60,   blkpg:0.3, dds:5,  drag:false, ftdrag:false, st:''},
+  {n:'GG Jackson',         pos:'PF',      t:'WAS', a:21, s:2406205,  f:66,   blkpg:0.3, dds:4,  drag:false, ftdrag:false, st:''},
+  {n:'Draymond Green',     pos:'PF',      t:'GS',  a:36, s:0,        f:72,   blkpg:0.5, dds:5,  drag:false, ftdrag:false, st:'UFA'},
+  {n:'Maxime Raynaud',     pos:'C',       t:'SAC', a:23, s:2150918,  f:66,   blkpg:0.5, dds:10, drag:false, ftdrag:false, st:'RFA'},
+  {n:'Damian Lillard',     pos:'PG',      t:'MIL', a:36, s:13398000, f:78,   blkpg:0.2, dds:2,  drag:false, ftdrag:false, st:''},
+  {n:'Collin Sexton',      pos:'PG',      t:'UTA', a:27, s:18500000, f:72,   blkpg:0.2, dds:2,  drag:false, ftdrag:false, st:''},
+];
+
+// Byrd helpers (mirrors byrd_score_rankings.html formula)
+function dbAm(a){if(a<=22)return 0.98;if(a<=23)return 0.99;if(a<=25)return 1.00;if(a<=28)return 1.02;if(a<=30)return 1.01;if(a<=33)return 1.00;if(a<=35)return 0.99;return 0.98;}
+function dbSf(s){return Math.max(0.75,Math.min(1.0,1.15-0.40*(s/1e6/65)));}
+function dbBlkB(bpg){return Math.min(Math.round((bpg||0)*74/17),14);}
+function dbDdB(dds){return Math.min(Math.round((dds||0)/5),10);}
+function dbByrd(p){const drag=(p.drag?-5:0)+(p.ftdrag?-4:0);return+(p.f*dbAm(p.a)*dbSf(p.s)+dbBlkB(p.blkpg)+dbDdB(p.dds)+drag).toFixed(1);}
+
+// ─── AUTOCOMPLETE STATE ────────────────────────────────────────────────────
+let acResults = [], acIdx = -1, modalDest = 'minors', _acFtx = null;
+
+function setDest(dest, btn) {
+  modalDest = dest;
+  document.querySelectorAll('.dest-btn').forEach(b => b.classList.remove('sel'));
+  btn.classList.add('sel');
+}
+
+function acInput(q) {
+  const list = document.getElementById('ac-list');
+  const note = document.getElementById('autofill-note');
+  note.classList.remove('show');
+  if (!q || q.length < 2) { list.classList.remove('open'); acResults = []; acIdx = -1; return; }
+  const ql = q.toLowerCase();
+  acResults = PLAYER_DB.filter(p => p.n.toLowerCase().includes(ql)).slice(0, 8);
+  if (!acResults.length) { list.classList.remove('open'); return; }
+  acIdx = -1;
+  list.innerHTML = acResults.map((p, i) => {
+    const byrd = dbByrd(p);
+    const sal = p.s ? '$' + (p.s/1e6).toFixed(1) + 'M' : 'UFA';
+    return `<div class="ac-item" data-idx="${i}" onmousedown="acSelect(${i})">
+      <span class="ac-name">${p.n}</span>
+      <span class="ac-meta">${p.pos} · ${p.t} · ${sal} · Byrd ${byrd}</span>
+    </div>`;
+  }).join('');
+  list.classList.add('open');
+}
+
+function acSelect(idx) {
+  const p = acResults[idx];
+  if (!p) return;
+  document.getElementById('f-name').value = p.n;
+  document.getElementById('f-pos').value = p.pos;
+  document.getElementById('f-team').value = p.t;
+  document.getElementById('f-byrd').value = dbByrd(p);
+  _acFtx = p.f; // store raw FTX for submitModal
+  if (p.s) document.getElementById('f-s1').value = p.s;
+  if (p.st === 'UFA') { document.getElementById('f-s2').value = 'UFA'; document.getElementById('f-s3').value = 'UFA'; }
+  if (p.st === 'RFA') document.getElementById('f-s3').value = 'RFA';
+  document.getElementById('autofill-note').classList.add('show');
+  document.getElementById('ac-list').classList.remove('open');
+  acResults = []; acIdx = -1;
+}
+
+function acKeydown(e) {
+  const list = document.getElementById('ac-list');
+  if (!list.classList.contains('open')) return;
+  const items = list.querySelectorAll('.ac-item');
+  if (e.key === 'ArrowDown') { e.preventDefault(); acIdx = Math.min(acIdx+1, items.length-1); items.forEach((el,i)=>el.classList.toggle('active',i===acIdx)); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); acIdx = Math.max(acIdx-1, 0); items.forEach((el,i)=>el.classList.toggle('active',i===acIdx)); }
+  else if (e.key === 'Enter' && acIdx >= 0) { e.preventDefault(); acSelect(acIdx); }
+  else if (e.key === 'Escape') { list.classList.remove('open'); }
+}
+
+// ─── TEAM NAME ─────────────────────────────────────────────────────────────
+let TEAM_NAME = localStorage.getItem('team_name') || '';
+
+function updateTeamLabel() {
+  const lbl = document.getElementById('team-label');
+  if (lbl) lbl.textContent = (TEAM_NAME ? TEAM_NAME + ' · ' : '') + '2026-27 Spotrac Salaries · Fantasy Cap $222M';
+  document.title = TEAM_NAME ? TEAM_NAME + ' — AI GM Cap Tracker' : 'AI GM — Fantasy Basketball Cap Tracker';
+}
+
+function confirmSetup() {
+  const val = document.getElementById('setup-name').value.trim();
+  if (!val) { document.getElementById('setup-name').focus(); return; }
+  TEAM_NAME = val;
+  localStorage.setItem('team_name', TEAM_NAME);
+  document.getElementById('setup-bg').style.display = 'none';
+  updateTeamLabel();
+}
+
+function editTeamName() {
+  document.getElementById('setup-name').value = TEAM_NAME;
+  document.getElementById('setup-bg').style.display = 'flex';
+  setTimeout(() => document.getElementById('setup-name').focus(), 50);
+}
+
+// ─── STATE PERSISTENCE ─────────────────────────────────────────────────────
+function makeDefaultState() {
+  nextId = 1;
+  return { active: [], ir: [], minors: [], watch: [] };
+}
+
+let STATE;
+(function initState() {
+  try {
+    const saved = localStorage.getItem('cap_tracker_v2');
+    if (saved) {
+      STATE = JSON.parse(saved);
+      // Sync nextId above the highest existing ID so new players don't collide
+      const allIds = [...STATE.active, ...STATE.ir, ...STATE.minors, ...STATE.watch]
+        .map(p => p.id).filter(id => typeof id === 'number');
+      nextId = allIds.length ? Math.max(...allIds) + 1 : 100;
+      return;
+    }
+  } catch(e) { /* corrupt save — fall through */ }
+  STATE = makeDefaultState();
+})();
+
+function saveState() {
+  try { localStorage.setItem('cap_tracker_v2', JSON.stringify(STATE)); } catch(e) {}
+}
+
+function resetToDefaults() {
+  if (!confirm('Clear your entire roster? This cannot be undone.')) return;
+  localStorage.removeItem('cap_tracker_v2');
+  STATE = makeDefaultState();
+  render();
+}
+
+// Show setup modal if no team name yet
+window.addEventListener('DOMContentLoaded', () => {
+  updateTeamLabel();
+  if (!TEAM_NAME) {
+    document.getElementById('setup-bg').style.display = 'flex';
+    setTimeout(() => document.getElementById('setup-name').focus(), 100);
+  }
+});
+
+// ─── CAP MATH ──────────────────────────────────────────────────────────────
+function calcTotals(section) {
+  return [0,1,2].map(i => {
+    const key = ['s1','s2','s3'][i];
+    return STATE[section].reduce((sum,p) => sum + (p[key]||0), 0);
+  });
+}
+
+function capPct(val, yr) {
+  return Math.min(100, Math.round(val / CAP[yr] * 100));
+}
+
+function fmtM(v) {
+  if (!v) return null;
+  return '$' + (v/1e6).toFixed(1) + 'M';
+}
+
+function parseSal(str) {
+  if (!str || str.trim() === '' || /^(ufa|rfa|—|-)$/i.test(str.trim())) return null;
+  let s = str.replace(/[$,\s]/g,'').toUpperCase();
+  if (s.endsWith('M')) return Math.round(parseFloat(s)*1e6);
+  if (s.endsWith('K')) return Math.round(parseFloat(s)*1e3);
+  return parseInt(s) || null;
+}
+
+// ─── RENDER HELPERS ────────────────────────────────────────────────────────
+function byrdHtml(b) {
+  if (b === null || b === undefined) return '<span class="bx">—</span>';
+  const cls = b>=85?'be':b>=55?'bs':b>=28?'bf':'bl';
+  return `<span class="byrd ${cls}">${b}</span>`;
+}
+
+const TEAM_ESPN = {
+  ATL:'atl',BOS:'bos',BKN:'bkn',CHA:'cha',CHI:'chi',
+  CLE:'cle',DAL:'dal',DEN:'den',DET:'det',GS:'gs',
+  HOU:'hou',IND:'ind',LAC:'lac',LAL:'lal',MEM:'mem',
+  MIA:'mia',MIL:'mil',MIN:'min',NOP:'no',NY:'ny',
+  OKC:'okc',ORL:'orl',PHI:'phi',PHX:'phx',POR:'por',
+  SA:'sa',SAC:'sac',TOR:'tor',UTA:'uta',WAS:'was'
+};
+function teamLogo(team) {
+  const a = TEAM_ESPN[(team||'').toUpperCase()];
+  if (!a) return '<span style="display:inline-block;width:26px;height:26px;"></span>';
+  return `<img src="https://a.espncdn.com/i/teamlogos/nba/500/${a}.png" style="width:26px;height:26px;object-fit:contain;flex-shrink:0;vertical-align:middle;" onerror="this.style.visibility='hidden'" loading="lazy">`;
+}
+
+function ftxHtml(p) {
+  // FTX = raw fantasy score before age/salary modifiers
+  // Use stored ftx field, or look up from PLAYER_DB, or fall back to byrd
+  const ftxVal = p.ftx != null ? p.ftx
+    : (() => { const db = PLAYER_DB.find(d => d.n === p.n); return db ? db.f : null; })();
+  if (ftxVal == null) return '<span class="bx">—</span>';
+  const cls = ftxVal>=85?'be':ftxVal>=70?'bs':ftxVal>=55?'bf':'bl';
+  return `<span class="byrd ${cls}" title="Raw FTX (before age/salary modifiers)">${ftxVal}</span>`;
+}
+
+function salHtml(v, capIdx) {
+  if (v === null || v === undefined) return '<span class="sal-zero">—</span>';
+  if (v === 0) return '<span class="sal-zero">Unsigned</span>';
+  const m = v/1e6;
+  const cls = m>=40?'sal-hi':m>=18?'sal-mid':'sal-lo';
+  const pct = capPct(v, capIdx);
+  let bColor = '#27c97a';
+  if (pct>18) bColor='#f5a623';
+  if (pct>28) bColor='#ff5252';
+  return `<div class="sal-wrap"><span class="sal ${cls}">${fmtM(v)}</span><div class="sal-bar" style="width:${Math.max(pct,2)}px;background:${bColor}"></div></div>`;
+}
+
+function stHtml(v, st3, yr) {
+  if (yr === 3) {
+    if (st3 === 'RFA') return '<span class="bdg b-rfa">RFA</span>';
+    if (st3 === 'UFA') return '<span class="bdg b-ufa">UFA</span>';
+    if (!v) return '<span class="sal-zero">UFA</span>';
+    return salHtml(v, 2);
+  }
+  const salIdx = yr-1;
+  return salHtml(v, salIdx);
+}
+
+function badges(p) {
+  const b = [];
+  if (p.lock)    b.push('<span class="bdg b-lock">🔒</span>');
+  if (p.ir)      b.push('<span class="bdg b-ir">IR</span>');
+  if (p.pending) b.push('<span class="bdg b-pend">Pending</span>');
+  if (p.rookie)  b.push('<span class="bdg b-rook">Rookie</span>');
+  if (p.type==='fa')    b.push('<span class="bdg b-fa">FA</span>');
+  if (p.type==='trade') b.push('<span class="bdg b-trade">Trade</span>');
+  if (p.alert)   b.push('<span class="bdg" style="background:rgba(255,82,82,.15);color:#ff8888;border:1px solid rgba(255,82,82,.35)">⚠️ ALERT</span>');
+  return b.join(' ');
+}
+
+// ─── RENDER ACTIVE / IR / MINORS ───────────────────────────────────────────
+function renderSection(section, tbodyId, canMove) {
+  const tbody = document.getElementById(tbodyId);
+  const players = STATE[section];
+
+  if (!players.length) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="8">No players — add via watchlist or move from another section</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = players.map((p, idx) => {
+    let moveBtns = '';
+    if (section === 'active') {
+      moveBtns = `<button class="btn btn-ir" onclick="moveToSection('active','ir',${p.id})">→ IR</button>
+                  <button class="btn btn-watch" onclick="moveToWatch('active',${p.id})">→ Watch</button>`;
+    } else if (section === 'ir') {
+      moveBtns = `<button class="btn btn-active" onclick="moveToSection('ir','active',${p.id})">→ Active</button>
+                  <button class="btn btn-watch" onclick="moveToWatch('ir',${p.id})">→ Watch</button>`;
+    } else if (section === 'minors') {
+      moveBtns = `<button class="btn btn-active" onclick="moveToSection('minors','active',${p.id})">→ Active</button>
+                  <button class="btn btn-watch" onclick="moveToWatch('minors',${p.id})">→ Watch</button>`;
+    }
+    const moveBtn = moveBtns; // kept for compat below
+
+    const upBtn = idx > 0
+      ? `<button class="btn btn-up" onclick="moveUp('${section}',${p.id})" title="Move up">↑</button>`
+      : `<button class="btn btn-up" style="opacity:.2;cursor:default">↑</button>`;
+    const dnBtn = idx < players.length-1
+      ? `<button class="btn btn-dn" onclick="moveDn('${section}',${p.id})" title="Move down">↓</button>`
+      : `<button class="btn btn-dn" style="opacity:.2;cursor:default">↓</button>`;
+
+    const note = p.note ? `<div class="pnote">${p.note}</div>` : '';
+
+    return `<tr data-id="${p.id}">
+      <td style="color:var(--muted);font-size:11px;text-align:center">${idx+1}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px;">
+          ${teamLogo(p.team)}
+          <div>
+            <div class="pname">${p.n} ${badges(p)}</div>
+            <div class="ppos">${p.pos}${p.team ? ' · ' + p.team : ''}</div>
+            ${note}
+          </div>
+        </div>
+      </td>
+      <td class="r">${stHtml(p.s1, p.st3, 1)}</td>
+      <td class="r">${stHtml(p.s2, p.st3, 2)}</td>
+      <td class="r">${stHtml(p.s3, p.st3, 3)}</td>
+      <td>${ftxHtml(p)}</td>
+      <td>${byrdHtml(p.byrd)}</td>
+      <td><div class="actions">${moveBtns}${upBtn}${dnBtn}</div></td>
+    </tr>`;
+  }).join('');
+}
+
+// ─── RENDER WATCHLIST ──────────────────────────────────────────────────────
+function renderWatch() {
+  const tbody = document.getElementById('watch-tbody');
+  const [at1,at2,at3] = calcTotals('active');
+  // IR and Minors don't count against cap — only active roster
+  const comm1 = at1, comm2 = at2, comm3 = at3;
+
+  if (!STATE.watch.length) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="9">No watchlist players — click "+ Add Player" to add FA targets or trade scenarios</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = STATE.watch.map((p, idx) => {
+    const net1 = p.s1 ? comm1 + p.s1 : comm1;
+    const rem1 = CAP[0] - net1;
+    const remTxt = p.s1
+      ? `<span class="cap-preview ${rem1>=0?'sp-good':'sp-over'}">${rem1>=0?'+':''}${fmtM(Math.abs(rem1))} ${rem1>=0?'left':'OVER'}</span>`
+      : '<span style="color:var(--muted);font-size:10px">N/A</span>';
+
+    const note = p.note ? `<div class="pnote">${p.note}</div>` : '';
+
+    return `<tr data-id="${p.id}">
+      <td style="color:var(--muted);font-size:11px;text-align:center">${idx+1}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px;">
+          ${teamLogo(p.team)}
+          <div>
+            <div class="pname">${p.n} ${badges(p)}</div>
+            <div class="ppos">${p.pos}${p.team ? ' · ' + p.team : ''}</div>
+            ${note}
+          </div>
+        </div>
+      </td>
+      <td class="r">${stHtml(p.s1, p.st3, 1)}</td>
+      <td class="r">${stHtml(p.s2, p.st3, 2)}</td>
+      <td class="r">${stHtml(p.s3, p.st3, 3)}</td>
+      <td>${ftxHtml(p)}</td>
+      <td>${byrdHtml(p.byrd)}</td>
+      <td>${remTxt}</td>
+      <td><div class="actions">
+        <button class="btn btn-active" onclick="moveToSection('watch','active',${p.id})">→ Active</button>
+        <button class="btn btn-ir" onclick="moveToSection('watch','ir',${p.id})">→ IR</button>
+        <button class="btn btn-up" onclick="moveUp('watch',${p.id})" title="Up">↑</button>
+        <button class="btn btn-dn" onclick="moveDn('watch',${p.id})" title="Down">↓</button>
+        <button class="btn btn-del" onclick="removeWatch(${p.id})" title="Remove">✕</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+// ─── RENDER CAP CARDS ──────────────────────────────────────────────────────
+function renderCapCards() {
+  const [a1,a2,a3] = calcTotals('active');
+  // IR and Minors don't count against cap in this league
+  const totals = [a1, a2, a3];
+  const labels = ['2026-27 · Current','2027-28 · Year 2','2028-29 · Year 3'];
+  const focus = [true,false,false];
+
+  document.getElementById('cap-cards').innerHTML = totals.map((t,i) => {
+    const rem = CAP[i] - t;
+    const pct = capPct(t, i);
+    const spCls = rem > 50e6 ? 'sp-good' : rem > 0 ? 'sp-warn' : 'sp-over';
+    const barClr = pct < 50 ? '#27c97a' : pct < 75 ? '#f5a623' : '#ff5252';
+    const remStr = rem >= 0 ? `+${fmtM(rem)} remaining` : `${fmtM(rem)} OVER CAP`;
+    const remClr = rem >= 0 ? (rem > 50e6 ? '#27c97a' : '#f5a623') : '#ff5252';
+    const remDisp = rem >= 0 ? `${fmtM(rem)}` : `${fmtM(rem)} OVER`;
+    return `<div class="cap-card ${focus[i]?'focus':''}">
+      <div class="cc-yr">${labels[i]}</div>
+      <div class="cc-used" style="color:${remClr}">${remDisp}</div>
+      <div class="cc-of">remaining of ${fmtM(CAP[i])} cap &nbsp;·&nbsp; ${fmtM(t)} used</div>
+      <div class="cc-bar-wrap"><div class="cc-bar" style="width:${pct}%;background:${barClr}"></div></div>
+      <div class="cc-space" style="color:var(--muted)">${pct}% of cap committed</div>
+    </div>`;
+  }).join('');
+}
+
+// ─── ACTIONS ───────────────────────────────────────────────────────────────
+function moveToWatch(fromSection, id) {
+  const idx = STATE[fromSection].findIndex(p => p.id === id);
+  if (idx < 0) return;
+  const [p] = STATE[fromSection].splice(idx, 1);
+  STATE.watch.push(p);
+  render();
+}
+
+function moveToSection(fromSection, toSection, id) {
+  const idx = STATE[fromSection].findIndex(p => p.id === id);
+  if (idx < 0) return;
+  const [p] = STATE[fromSection].splice(idx, 1);
+  STATE[toSection].push(p);
+  render();
+}
+
+function moveUp(section, id) {
+  const arr = STATE[section];
+  const idx = arr.findIndex(p => p.id === id);
+  if (idx <= 0) return;
+  [arr[idx-1], arr[idx]] = [arr[idx], arr[idx-1]];
+  render();
+}
+
+function moveDn(section, id) {
+  const arr = STATE[section];
+  const idx = arr.findIndex(p => p.id === id);
+  if (idx < 0 || idx >= arr.length-1) return;
+  [arr[idx], arr[idx+1]] = [arr[idx+1], arr[idx]];
+  render();
+}
+
+function removeWatch(id) {
+  STATE.watch = STATE.watch.filter(p => p.id !== id);
+  render();
+}
+
+// ─── MODAL ─────────────────────────────────────────────────────────────────
+function openModal(defaultDest) {
+  modalDest = defaultDest || 'minors';
+  document.querySelectorAll('.dest-btn').forEach(b => {
+    b.classList.toggle('sel', b.textContent.toLowerCase().replace(/\s+/g,'') === modalDest ||
+      (modalDest==='active' && b.textContent==='Active') ||
+      (modalDest==='watch' && b.textContent==='Watchlist') ||
+      (modalDest==='ir' && b.textContent==='IR') ||
+      (modalDest==='minors' && b.textContent==='Minors'));
+  });
+  document.getElementById('modal-bg').classList.add('open');
+  setTimeout(() => document.getElementById('f-name').focus(), 50);
+}
+function closeModal() {
+  document.getElementById('modal-bg').classList.remove('open');
+  document.getElementById('ac-list').classList.remove('open');
+  document.getElementById('autofill-note').classList.remove('show');
+  acResults = []; acIdx = -1; _acFtx = null;
+  ['f-name','f-pos','f-team','f-byrd','f-s1','f-s2','f-s3','f-note'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('f-type').value = 'fa';
+}
+function handleBgClick(e) {
+  if (e.target === document.getElementById('modal-bg')) closeModal();
+}
+function submitModal() {
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) { alert('Player name is required.'); return; }
+  const s3raw = document.getElementById('f-s3').value.trim();
+  const p = {
+    id: uid(),
+    n: name,
+    pos: document.getElementById('f-pos').value.trim() || 'N/A',
+    team: document.getElementById('f-team').value.trim() || '',
+    byrd: parseFloat(document.getElementById('f-byrd').value) || null,
+    ftx: _acFtx,
+    type: document.getElementById('f-type').value,
+    s1: parseSal(document.getElementById('f-s1').value),
+    s2: parseSal(document.getElementById('f-s2').value),
+    s3: parseSal(s3raw),
+    st3: /^rfa$/i.test(s3raw) ? 'RFA' : /^ufa$/i.test(s3raw) ? 'UFA' : '',
+    note: document.getElementById('f-note').value.trim(),
+  };
+  const dest = modalDest || 'watch';
+  STATE[dest].push(p);
+  closeModal();
+  render();
+  // Scroll to destination section
+  const scrollId = dest === 'watch' ? 'watch-tbody' : dest + '-tbody';
+  const el = document.getElementById(scrollId);
+  if (el) el.closest('.tbl-wrap').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ─── DEPTH CHART ───────────────────────────────────────────────────────────
+let depthOpen = true;
+
+function toggleDepth() {
+  depthOpen = !depthOpen;
+  document.getElementById('depth-chart').style.display = depthOpen ? '' : 'none';
+  document.getElementById('depth-toggle-label').style.opacity = depthOpen ? '1' : '0.4';
+}
+
+function renderDepth() {
+  const el = document.getElementById('depth-chart');
+  if (!depthOpen) return;
+
+  const POS = ['PG','SG','SF','PF','C'];
+  const buckets = {PG:[],SG:[],SF:[],PF:[],C:[]};
+
+  const all = [
+    ...STATE.active.map(p => ({...p, _src:'active'})),
+    ...STATE.ir.map(p => ({...p, _src:'ir'})),
+    ...STATE.minors.map(p => ({...p, _src:'minors'})),
+  ];
+
+  all.forEach(p => {
+    const eligible = (p.pos || '').split('/').map(s => s.trim().toUpperCase());
+    eligible.forEach(pos => { if (buckets[pos]) buckets[pos].push(p); });
+  });
+
+  POS.forEach(pos => buckets[pos].sort((a,b) => (b.byrd||0) - (a.byrd||0)));
+
+  const byrdClr = b => b >= 80 ? 'var(--green)' : b >= 65 ? 'var(--gold)' : 'var(--muted)';
+
+  el.innerHTML = `<div class="depth-grid">${POS.map(pos => {
+    const players = buckets[pos];
+    const rows = players.length
+      ? players.map((p, i) => {
+          const badge = p._src === 'ir'
+            ? '<span class="depth-badge-ir">IR</span>'
+            : p._src === 'minors'
+            ? '<span class="depth-badge-min">MIN</span>'
+            : '';
+          const nameClr = p._src === 'ir' ? 'color:var(--red)' : p._src === 'minors' ? 'color:#a0a8b8' : '';
+          const sal = p.s1 ? '$' + (p.s1/1e6).toFixed(1) + 'M' : p.pending ? 'pending' : '—';
+          const logo = TEAM_ESPN[(p.team||'').toUpperCase()]
+            ? `<img src="https://a.espncdn.com/i/teamlogos/nba/500/${TEAM_ESPN[(p.team||'').toUpperCase()]}.png" style="width:20px;height:20px;object-fit:contain;flex-shrink:0;" onerror="this.style.visibility='hidden'" loading="lazy">`
+            : '';
+          return `<div class="depth-card">
+            <span class="depth-rank">${i+1}</span>
+            ${logo}
+            <div class="depth-info">
+              <div class="depth-name" style="${nameClr}">${p.n}${badge}</div>
+              <div class="depth-sub">${p.team||''} · ${p.pos||''}</div>
+            </div>
+            <div class="depth-byrd">
+              <div class="depth-score" style="color:${byrdClr(p.byrd||0)}">${p.byrd != null ? p.byrd : '—'}</div>
+              <div class="depth-sal">${sal}</div>
+            </div>
+          </div>`;
+        }).join('')
+      : '<div style="font-size:11px;color:var(--muted);padding:10px 0;text-align:center">No players</div>';
+    return `<div>
+      <div class="depth-col-hdr">${pos}</div>
+      ${rows}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+// ─── MASTER RENDER ─────────────────────────────────────────────────────────
+function render() {
+  renderCapCards();
+  renderSection('active','active-tbody', true);
+  renderSection('ir','ir-tbody', true);
+  renderSection('minors','minors-tbody', true);
+  renderWatch();
+  renderDepth();
+  document.getElementById('active-count').textContent =
+    `${STATE.active.length} active · ${STATE.ir.length} IR · ${STATE.minors.length} minors`;
+  saveState();
+}
+
+render();
+</script>
+</body>
+</html>
